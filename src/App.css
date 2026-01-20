@@ -138,6 +138,33 @@
   flex-wrap: wrap;
 }
 
+.io-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.io-controls textarea {
+  min-height: 160px;
+  resize: vertical;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  padding: 10px;
+  font-family: var(--font-mono);
+  background: #fffdf7;
+}
+
+.io-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.io-message {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .grid-wrap {
   background: var(--panel);
   border: 1px solid var(--stroke);

@@ -8,6 +8,13 @@ type Cell =
   | { kind: 'path' }
   | { kind: 'clue'; dir: Direction; count: number }
 
+type PuzzleData = {
+  rows: number
+  cols: number
+  cells: Cell[]
+  edges: boolean[]
+}
+
 const directionSymbols: Record<Direction, string> = {
   up: '^',
   right: '>',
@@ -43,11 +50,11 @@ function App() {
   const [draftCols, setDraftCols] = useState(10)
   const [clueDir, setClueDir] = useState<Direction>('up')
   const [clueCount, setClueCount] = useState(0)
+  const [ioValue, setIoValue] = useState('')
+  const [ioMessage, setIoMessage] = useState<string | null>(null)
 
   const draggingRef = useRef(false)
   const dragModeRef = useRef<'draw' | 'erase' | null>(null)
-
-  const horizontalEdgeCount = rows * (cols - 1)
 
   useEffect(() => {
     const handlePointerUp = () => {
@@ -129,6 +136,49 @@ function App() {
 
   const selectedCell =
     selected && cells[cellIndex(selected.row, selected.col, cols)]
+
+  const exportPuzzle = () => {
+    const payload: PuzzleData = {
+      rows,
+      cols,
+      cells,
+      edges,
+    }
+    const json = JSON.stringify(payload, null, 2)
+    setIoValue(json)
+    setIoMessage('Exported current puzzle to JSON.')
+  }
+
+  const importPuzzle = () => {
+    try {
+      const parsed = JSON.parse(ioValue) as PuzzleData
+      const nextRows = Math.max(3, Math.min(25, Math.floor(parsed.rows)))
+      const nextCols = Math.max(3, Math.min(25, Math.floor(parsed.cols)))
+      if (!Number.isFinite(nextRows) || !Number.isFinite(nextCols)) {
+        throw new Error('Invalid grid size.')
+      }
+      const expectedCells = nextRows * nextCols
+      const expectedEdges = nextRows * (nextCols - 1) + (nextRows - 1) * nextCols
+      if (!Array.isArray(parsed.cells) || parsed.cells.length !== expectedCells) {
+        throw new Error('Cell array length mismatch.')
+      }
+      if (!Array.isArray(parsed.edges) || parsed.edges.length !== expectedEdges) {
+        throw new Error('Edge array length mismatch.')
+      }
+      setRows(nextRows)
+      setCols(nextCols)
+      setDraftRows(nextRows)
+      setDraftCols(nextCols)
+      setCells(parsed.cells)
+      setEdges(parsed.edges)
+      setSelected(null)
+      setIoMessage('Imported puzzle from JSON.')
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unable to import puzzle.'
+      setIoMessage(message)
+    }
+  }
 
   return (
     <div className="app">
@@ -246,6 +296,26 @@ function App() {
               </div>
             </div>
           </div>
+
+          <div className="panel-block">
+            <p className="label">JSON import/export</p>
+            <div className="io-controls">
+              <textarea
+                value={ioValue}
+                placeholder="Paste puzzle JSON or export the current grid."
+                onChange={(event) => setIoValue(event.target.value)}
+              />
+              <div className="io-actions">
+                <button type="button" onClick={exportPuzzle}>
+                  Export
+                </button>
+                <button type="button" className="ghost" onClick={importPuzzle}>
+                  Import
+                </button>
+              </div>
+              {ioMessage && <p className="io-message">{ioMessage}</p>}
+            </div>
+          </div>
         </section>
 
         <section className="grid-wrap">
@@ -313,7 +383,7 @@ function App() {
 
             {Array.from({ length: rows - 1 }).map((_, row) =>
               Array.from({ length: cols }).map((__, col) => {
-                const index = horizontalEdgeCount + row * cols + col
+                const index = rows * (cols - 1) + row * cols + col
                 const active = edges[index]
                 return (
                   <div
