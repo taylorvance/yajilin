@@ -138,6 +138,20 @@
   flex-wrap: wrap;
 }
 
+.generator-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.generator-controls label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
 .io-controls {
   display: grid;
   gap: 10px;
@@ -163,6 +177,34 @@
   margin: 0;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+.rule-summary {
+  display: grid;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.rule-summary p {
+  margin: 0;
+}
+
+.rule-summary .ok {
+  color: #1f6b39;
+}
+
+.rule-summary .warn {
+  color: #8e3b1b;
+}
+
+.rule-summary ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.rule-message {
+  color: #8e3b1b;
 }
 
 .grid-wrap {
