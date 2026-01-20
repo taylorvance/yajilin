@@ -1,7 +1,7 @@
-import { type Point } from './types'
+import { type Cell, type Point } from './types'
 
-export const createCells = (rows: number, cols: number) =>
-  Array.from({ length: rows * cols }, () => ({ kind: 'empty' as const }))
+export const createCells = (rows: number, cols: number): Cell[] =>
+  Array.from({ length: rows * cols }, (): Cell => ({ kind: 'empty' }))
 
 export const createEdges = (rows: number, cols: number) =>
   Array.from(
