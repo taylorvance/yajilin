@@ -12,11 +12,12 @@ import { generatePuzzle } from './logic/generator'
 import { validatePuzzle } from './logic/validation'
 import {
   directionSymbols,
-  directions,
   type Cell,
   type Direction,
   type PuzzleData,
 } from './logic/types'
+import ControlsPanel from './components/ControlsPanel'
+import Grid from './components/Grid'
 
 function App() {
   const [rows, setRows] = useState(10)
@@ -302,281 +303,73 @@ function App() {
       </header>
 
       <main className="workspace">
-        <section className="panel">
-          <h2>Cell editor</h2>
-          <p className="panel-note">
-            Tap cells to cycle empty → wall → path. Drag edges to draw or erase
-            loop segments.
-          </p>
-          <div className="panel-block">
-            <div className="selection-card">
-              <div>
-                <p className="label">Selected cell</p>
-                <strong>
-                  {selected
-                    ? `r${selected.row + 1} c${selected.col + 1}`
-                    : 'none'}
-                </strong>
-              </div>
-              <span className="pill">
-                {selectedCell?.kind ?? 'empty'}
-              </span>
-            </div>
-          </div>
+        <ControlsPanel
+          selected={selected}
+          selectedCell={selectedCell ?? null}
+          clueDir={clueDir}
+          clueCount={clueCount}
+          onClueDirChange={setClueDir}
+          onClueCountChange={setClueCount}
+          onSetClue={() => {
+            if (!selected) return
+            const index = cellIndex(selected.row, selected.col, cols)
+            const target = cells[index]
+            const incident = incidentEdgeIndexes(
+              selected.row,
+              selected.col,
+              rows,
+              cols
+            )
+            if (target.kind !== 'empty') {
+              setRuleMessage('Clues can only be placed on empty cells.')
+              return
+            }
+            if (incident.some((edgeIndex) => edges[edgeIndex])) {
+              setRuleMessage('Remove loop edges before placing a clue.')
+              return
+            }
+            updateCell(selected.row, selected.col, {
+              kind: 'clue',
+              dir: clueDir,
+              count: clueCount,
+            })
+            setRuleMessage(null)
+          }}
+          onClearCell={() => {
+            if (!selected) return
+            updateCell(selected.row, selected.col, { kind: 'empty' })
+            setRuleMessage(null)
+          }}
+          loopCoverage={loopCoverage}
+          wallDensity={wallDensity}
+          clueDensity={clueDensity}
+          onLoopCoverageChange={setLoopCoverage}
+          onWallDensityChange={setWallDensity}
+          onClueDensityChange={setClueDensity}
+          onGenerate={handleGenerate}
+          ioValue={ioValue}
+          ioMessage={ioMessage}
+          onIoChange={setIoValue}
+          onExport={exportPuzzle}
+          onImport={importPuzzle}
+          ruleIssues={ruleIssues}
+          ruleMessage={ruleMessage}
+        />
 
-          <div className="panel-block">
-            <p className="label">Clue settings</p>
-            <div className="clue-controls">
-              <label>
-                Direction
-                <select
-                  value={clueDir}
-                  onChange={(event) =>
-                    setClueDir(event.target.value as Direction)
-                  }
-                >
-                  <option value="up">Up</option>
-                  <option value="right">Right</option>
-                  <option value="down">Down</option>
-                  <option value="left">Left</option>
-                </select>
-              </label>
-              <label>
-                Count
-                <input
-                  type="number"
-                  min={0}
-                  max={99}
-                  value={clueCount}
-                  onChange={(event) => setClueCount(Number(event.target.value))}
-                />
-              </label>
-              <div className="clue-actions">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!selected) return
-                    const index = cellIndex(selected.row, selected.col, cols)
-                    const target = cells[index]
-                    const incident = incidentEdgeIndexes(
-                      selected.row,
-                      selected.col,
-                      rows,
-                      cols
-                    )
-                    if (target.kind !== 'empty') {
-                      setRuleMessage('Clues can only be placed on empty cells.')
-                      return
-                    }
-                    if (incident.some((edgeIndex) => edges[edgeIndex])) {
-                      setRuleMessage('Remove loop edges before placing a clue.')
-                      return
-                    }
-                    updateCell(selected.row, selected.col, {
-                      kind: 'clue',
-                      dir: clueDir,
-                      count: clueCount,
-                    })
-                    setRuleMessage(null)
-                  }}
-                  disabled={!selected}
-                >
-                  Set clue
-                </button>
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() => {
-                    if (!selected) return
-                    updateCell(selected.row, selected.col, { kind: 'empty' })
-                    setRuleMessage(null)
-                  }}
-                  disabled={!selected}
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="panel-block">
-            <p className="label">Rule checks</p>
-            <div className="rule-summary">
-              <p className={ruleIssues.length === 0 ? 'ok' : 'warn'}>
-                {ruleIssues.length === 0
-                  ? 'All Yajilin rules satisfied.'
-                  : `${ruleIssues.length} issue(s) detected.`}
-              </p>
-              {ruleMessage && <p className="rule-message">{ruleMessage}</p>}
-              {ruleIssues.length > 0 && (
-                <ul>
-                  {ruleIssues.slice(0, 6).map((issue, index) => (
-                    <li key={`issue-${index}`}>{issue}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-
-          <div className="panel-block">
-            <p className="label">Generator</p>
-            <div className="generator-controls">
-              <label>
-                Loop coverage
-                <input
-                  type="number"
-                  step={0.05}
-                  min={0.25}
-                  max={0.85}
-                  value={loopCoverage}
-                  onChange={(event) =>
-                    setLoopCoverage(Number(event.target.value))
-                  }
-                />
-              </label>
-              <label>
-                Wall density
-                <input
-                  type="number"
-                  step={0.05}
-                  min={0}
-                  max={0.6}
-                  value={wallDensity}
-                  onChange={(event) =>
-                    setWallDensity(Number(event.target.value))
-                  }
-                />
-              </label>
-              <label>
-                Clue density
-                <input
-                  type="number"
-                  step={0.05}
-                  min={0}
-                  max={0.6}
-                  value={clueDensity}
-                  onChange={(event) =>
-                    setClueDensity(Number(event.target.value))
-                  }
-                />
-              </label>
-              <button type="button" onClick={handleGenerate}>
-                Generate puzzle
-              </button>
-              <p className="panel-note">
-                This draft generator focuses on a single loop, random walls, and
-                auto-counted clues.
-              </p>
-            </div>
-          </div>
-
-          <div className="panel-block">
-            <p className="label">JSON import/export</p>
-            <div className="io-controls">
-              <textarea
-                value={ioValue}
-                placeholder="Paste puzzle JSON or export the current grid."
-                onChange={(event) => setIoValue(event.target.value)}
-              />
-              <div className="io-actions">
-                <button type="button" onClick={exportPuzzle}>
-                  Export
-                </button>
-                <button type="button" className="ghost" onClick={importPuzzle}>
-                  Import
-                </button>
-              </div>
-              {ioMessage && <p className="io-message">{ioMessage}</p>}
-            </div>
-          </div>
-        </section>
-
-        <section className="grid-wrap">
-          <div
-            className="grid"
-            style={{
-              gridTemplateColumns,
-              gridTemplateRows,
-            }}
-          >
-            {Array.from({ length: rows }).map((_, row) =>
-              Array.from({ length: cols }).map((__, col) => {
-                const index = cellIndex(row, col, cols)
-                const cell = cells[index]
-                const isSelected =
-                  selected?.row === row && selected?.col === col
-                return (
-                  <button
-                    key={`cell-${row}-${col}`}
-                    type="button"
-                    className={`cell ${cell.kind} ${
-                      isSelected ? 'selected' : ''
-                    }`}
-                    style={{
-                      gridRow: row * 2 + 1,
-                      gridColumn: col * 2 + 1,
-                    }}
-                    onClick={() => handleCellClick(row, col)}
-                  >
-                    {cell.kind === 'path' && <span className="dot" />}
-                    {cell.kind === 'clue' && (
-                      <span className="clue">
-                        <span className="arrow">
-                          {directionSymbols[cell.dir]}
-                        </span>
-                        <span className="count">{cell.count}</span>
-                      </span>
-                    )}
-                  </button>
-                )
-              })
-            )}
-
-            {Array.from({ length: rows }).map((_, row) =>
-              Array.from({ length: cols - 1 }).map((__, col) => {
-                const index = row * (cols - 1) + col
-                const active = edges[index]
-                return (
-                  <div
-                    key={`edge-h-${row}-${col}`}
-                    className={`edge horizontal ${active ? 'on' : ''}`}
-                    style={{
-                      gridRow: row * 2 + 1,
-                      gridColumn: col * 2 + 2,
-                    }}
-                    onPointerDown={(event) => {
-                      event.preventDefault()
-                      handleEdgePointerDown(index)
-                    }}
-                    onPointerEnter={() => handleEdgePointerEnter(index)}
-                  />
-                )
-              })
-            )}
-
-            {Array.from({ length: rows - 1 }).map((_, row) =>
-              Array.from({ length: cols }).map((__, col) => {
-                const index = rows * (cols - 1) + row * cols + col
-                const active = edges[index]
-                return (
-                  <div
-                    key={`edge-v-${row}-${col}`}
-                    className={`edge vertical ${active ? 'on' : ''}`}
-                    style={{
-                      gridRow: row * 2 + 2,
-                      gridColumn: col * 2 + 1,
-                    }}
-                    onPointerDown={(event) => {
-                      event.preventDefault()
-                      handleEdgePointerDown(index)
-                    }}
-                    onPointerEnter={() => handleEdgePointerEnter(index)}
-                  />
-                )
-              })
-            )}
-          </div>
-        </section>
+        <Grid
+          rows={rows}
+          cols={cols}
+          cells={cells}
+          edges={edges}
+          selected={selected}
+          gridTemplateColumns={gridTemplateColumns}
+          gridTemplateRows={gridTemplateRows}
+          directionSymbols={directionSymbols}
+          onCellClick={handleCellClick}
+          onEdgePointerDown={handleEdgePointerDown}
+          onEdgePointerEnter={handleEdgePointerEnter}
+          cellIndex={cellIndex}
+        />
       </main>
     </div>
   )
