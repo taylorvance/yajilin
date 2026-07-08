@@ -1,6 +1,10 @@
 import { cellIndex, edgeEndpoints, incidentEdgeIndexes, inBounds } from './grid'
 import { type Cell, type Direction, type Point } from './types'
 
+type ValidationOptions = {
+  requireComplete?: boolean
+}
+
 const countWallsInDirection = (
   cells: Cell[],
   rows: number,
@@ -27,7 +31,8 @@ export const validatePuzzle = (
   cells: Cell[],
   edges: boolean[],
   rows: number,
-  cols: number
+  cols: number,
+  options: ValidationOptions = {}
 ) => {
   const issues: string[] = []
   const wallAdjacency: Point[] = []
@@ -36,6 +41,9 @@ export const validatePuzzle = (
     for (let col = 0; col < cols; col += 1) {
       const index = cellIndex(row, col, cols)
       const cell = cells[index]
+      if (options.requireComplete && cell.kind === 'empty') {
+        issues.push(`Undecided cell at r${row + 1}c${col + 1}.`)
+      }
       if (cell.kind === 'wall') {
         const neighbors = [
           { row: row - 1, col },
@@ -148,6 +156,10 @@ export const validatePuzzle = (
 
   if (pathIndexes.length > 0 && edgesActive === 0) {
     issues.push('Path cells exist without a loop.')
+  }
+
+  if (options.requireComplete && pathIndexes.length === 0) {
+    issues.push('Loop is missing.')
   }
 
   return issues

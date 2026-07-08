@@ -1,117 +1,126 @@
-import { type Cell } from '../logic/types'
+import {
+  cellIndex,
+  edgeEndpoints,
+  incidentEdgeIndexes,
+} from '../logic/grid'
+import {
+  directionSymbols,
+  type Cell,
+  type Direction,
+  type Point,
+} from '../logic/types'
+
+export type ClueStatus = 'satisfied' | 'overfilled'
 
 type GridProps = {
   rows: number
   cols: number
   cells: Cell[]
   edges: boolean[]
-  selected: { row: number; col: number } | null
-  gridTemplateColumns: string
-  gridTemplateRows: string
-  directionSymbols: Record<'up' | 'right' | 'down' | 'left', string>
+  activeCell: Point | null
+  clueStatuses: (ClueStatus | null)[]
+  isSolved: boolean
   onCellClick: (row: number, col: number) => void
-  onEdgePointerDown: (index: number) => void
-  onEdgePointerEnter: (index: number) => void
-  cellIndex: (row: number, col: number, cols: number) => number
+  onCellPointerDown: (row: number, col: number, button: number) => void
+  onCellPointerEnter: (row: number, col: number) => void
 }
+
+const directionFromTo = (from: Point, to: Point): Direction => {
+  if (to.row < from.row) return 'up'
+  if (to.row > from.row) return 'down'
+  if (to.col < from.col) return 'left'
+  return 'right'
+}
+
+const getPathDirections = (
+  row: number,
+  col: number,
+  rows: number,
+  cols: number,
+  edges: boolean[]
+) =>
+  incidentEdgeIndexes(row, col, rows, cols)
+    .filter((edgeIndex) => edges[edgeIndex])
+    .map((edgeIndex) => {
+      const [a, b] = edgeEndpoints(edgeIndex, rows, cols)
+      const current = { row, col }
+      const next = a.row === row && a.col === col ? b : a
+      return directionFromTo(current, next)
+    })
 
 const Grid = ({
   rows,
   cols,
   cells,
   edges,
-  selected,
-  gridTemplateColumns,
-  gridTemplateRows,
-  directionSymbols,
+  activeCell,
+  clueStatuses,
+  isSolved,
   onCellClick,
-  onEdgePointerDown,
-  onEdgePointerEnter,
-  cellIndex,
+  onCellPointerDown,
+  onCellPointerEnter,
 }: GridProps) => {
   return (
-    <section className="grid-wrap">
-      <div
-        className="grid"
-        style={{
-          gridTemplateColumns,
-          gridTemplateRows,
-        }}
-      >
-        {Array.from({ length: rows }).map((_, row) =>
-          Array.from({ length: cols }).map((__, col) => {
-            const index = cellIndex(row, col, cols)
-            const cell = cells[index]
-            const isSelected = selected?.row === row && selected?.col === col
-            return (
-              <button
-                key={`cell-${row}-${col}`}
-                type="button"
-                className={`cell ${cell.kind} ${isSelected ? 'selected' : ''}`}
-                style={{
-                  gridRow: row * 2 + 1,
-                  gridColumn: col * 2 + 1,
-                }}
-                onClick={() => onCellClick(row, col)}
-              >
-                {cell.kind === 'path' && <span className="dot" />}
-                {cell.kind === 'clue' && (
-                  <span className="clue">
-                    <span className="arrow">
-                      {directionSymbols[cell.dir]}
-                    </span>
-                    <span className="count">{cell.count}</span>
-                  </span>
-                )}
-              </button>
-            )
-          })
-        )}
+    <section
+      className={`board ${isSolved ? 'solved' : ''}`}
+      style={{
+        gridTemplateColumns: `repeat(${cols}, var(--cell-size))`,
+      }}
+      aria-label="Yajilin board"
+    >
+      {Array.from({ length: rows }).map((_, row) =>
+        Array.from({ length: cols }).map((__, col) => {
+          const index = cellIndex(row, col, cols)
+          const cell = cells[index]
+          const pathDirections =
+            cell.kind === 'path'
+              ? getPathDirections(row, col, rows, cols, edges)
+              : []
+          const clueStatus = cell.kind === 'clue' ? clueStatuses[index] : null
+          const isActive =
+            activeCell?.row === row && activeCell?.col === col
+          const className = [
+            'cell',
+            cell.kind,
+            isActive ? 'active' : '',
+            clueStatus ? `clue-${clueStatus}` : '',
+            ...pathDirections.map((dir) => `path-${dir}`),
+          ]
+            .filter(Boolean)
+            .join(' ')
 
-        {Array.from({ length: rows }).map((_, row) =>
-          Array.from({ length: cols - 1 }).map((__, col) => {
-            const index = row * (cols - 1) + col
-            const active = edges[index]
-            return (
-              <div
-                key={`edge-h-${row}-${col}`}
-                className={`edge horizontal ${active ? 'on' : ''}`}
-                style={{
-                  gridRow: row * 2 + 1,
-                  gridColumn: col * 2 + 2,
-                }}
-                onPointerDown={(event) => {
-                  event.preventDefault()
-                  onEdgePointerDown(index)
-                }}
-                onPointerEnter={() => onEdgePointerEnter(index)}
-              />
-            )
-          })
-        )}
+          return (
+            <button
+              key={`${row}-${col}`}
+              type="button"
+              className={className}
+              data-row={row}
+              data-col={col}
+              onClick={() => onCellClick(row, col)}
+              onPointerDown={(event) =>
+                onCellPointerDown(row, col, event.button)
+              }
+              onPointerEnter={() => onCellPointerEnter(row, col)}
+            >
+              {cell.kind === 'path' && (
+                <span className="path-mark" aria-hidden="true">
+                  {pathDirections.map((dir) => (
+                    <span key={dir} className={`path-arm ${dir}`} />
+                  ))}
+                  <span className="path-core" />
+                </span>
+              )}
 
-        {Array.from({ length: rows - 1 }).map((_, row) =>
-          Array.from({ length: cols }).map((__, col) => {
-            const index = rows * (cols - 1) + row * cols + col
-            const active = edges[index]
-            return (
-              <div
-                key={`edge-v-${row}-${col}`}
-                className={`edge vertical ${active ? 'on' : ''}`}
-                style={{
-                  gridRow: row * 2 + 2,
-                  gridColumn: col * 2 + 1,
-                }}
-                onPointerDown={(event) => {
-                  event.preventDefault()
-                  onEdgePointerDown(index)
-                }}
-                onPointerEnter={() => onEdgePointerEnter(index)}
-              />
-            )
-          })
-        )}
-      </div>
+              {cell.kind === 'clue' && (
+                <span className="clue">
+                  <span className="arrow">{directionSymbols[cell.dir]}</span>
+                  <span>{cell.count}</span>
+                </span>
+              )}
+            </button>
+          )
+        })
+      )}
     </section>
   )
 }

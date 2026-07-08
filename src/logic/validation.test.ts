@@ -15,6 +15,18 @@ describe('validatePuzzle', () => {
     expect(validatePuzzle(cells, edges, rows, cols)).toEqual([])
   })
 
+  it('requires every non-clue cell to be decided in complete mode', () => {
+    const rows = 2
+    const cols = 2
+    const cells = createCells(rows, cols)
+    const edges = createEdges(rows, cols)
+    const issues = validatePuzzle(cells, edges, rows, cols, {
+      requireComplete: true,
+    })
+    expectIssue(issues, /Undecided cell at r1c1/)
+    expectIssue(issues, /Loop is missing/)
+  })
+
   it('flags adjacent walls', () => {
     const rows = 2
     const cols = 2
