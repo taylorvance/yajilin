@@ -4,11 +4,12 @@ import {
   incidentEdgeIndexes,
 } from '../logic/grid'
 import {
-  directionSymbols,
-  type Cell,
-  type Direction,
-  type Point,
-} from '../logic/types'
+  FaArrowDown,
+  FaArrowLeft,
+  FaArrowRight,
+  FaArrowUp,
+} from 'react-icons/fa'
+import { type Cell, type Direction, type Point } from '../logic/types'
 import { type ClueStatus } from '../logic/validation'
 
 type GridProps = {
@@ -16,7 +17,6 @@ type GridProps = {
   cols: number
   cells: Cell[]
   edges: boolean[]
-  activeCell: Point | null
   clueStatuses: (ClueStatus | null)[]
   incorrectWallIndexes: Set<number>
   isSolved: boolean
@@ -30,6 +30,13 @@ const directionFromTo = (from: Point, to: Point): Direction => {
   if (to.row > from.row) return 'down'
   if (to.col < from.col) return 'left'
   return 'right'
+}
+
+const clueDirectionIcons: Record<Direction, typeof FaArrowUp> = {
+  up: FaArrowUp,
+  right: FaArrowRight,
+  down: FaArrowDown,
+  left: FaArrowLeft,
 }
 
 const getPathDirections = (
@@ -53,7 +60,6 @@ const Grid = ({
   cols,
   cells,
   edges,
-  activeCell,
   clueStatuses,
   incorrectWallIndexes,
   isSolved,
@@ -73,17 +79,16 @@ const Grid = ({
         Array.from({ length: cols }).map((__, col) => {
           const index = cellIndex(row, col, cols)
           const cell = cells[index]
+          const ClueDirectionIcon =
+            cell.kind === 'clue' ? clueDirectionIcons[cell.dir] : null
           const pathDirections =
             cell.kind === 'path'
               ? getPathDirections(row, col, rows, cols, edges)
               : []
           const clueStatus = cell.kind === 'clue' ? clueStatuses[index] : null
-          const isActive =
-            activeCell?.row === row && activeCell?.col === col
           const className = [
             'cell',
             cell.kind,
-            isActive ? 'active' : '',
             clueStatus ? `clue-${clueStatus}` : '',
             cell.kind === 'wall' && incorrectWallIndexes.has(index)
               ? 'wall-incorrect'
@@ -117,7 +122,12 @@ const Grid = ({
 
               {cell.kind === 'clue' && (
                 <span className="clue">
-                  <span className="arrow">{directionSymbols[cell.dir]}</span>
+                  {ClueDirectionIcon && (
+                    <ClueDirectionIcon
+                      aria-hidden="true"
+                      className="arrow"
+                    />
+                  )}
                   <span>{cell.count}</span>
                 </span>
               )}

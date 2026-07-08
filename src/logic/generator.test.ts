@@ -33,5 +33,32 @@ describe('generatePlayPuzzle', () => {
     expect(solutionCount.count).toBe(1)
     expect(solutionCount.truncated).toBe(false)
     expect(puzzle.generator.difficulty.rating).toBe('uncalibrated')
+    expect(puzzle.generator.curation.rating).toBe('heuristic')
+    expect(puzzle.generator.curation.candidatesConsidered).toBeGreaterThan(0)
+  })
+
+  it('curates across multiple unique candidates instead of accepting the first one', () => {
+    const firstUnique = generatePlayPuzzle({
+      rows: 5,
+      cols: 5,
+      seed: 'yajilin',
+      maxAttempts: 150,
+      curationCandidates: 1,
+      clueVariantsPerLayout: 1,
+    })
+    const curated = generatePlayPuzzle({
+      rows: 5,
+      cols: 5,
+      seed: 'yajilin',
+      maxAttempts: 150,
+      curationCandidates: 6,
+      clueVariantsPerLayout: 1,
+    })
+
+    expect(curated.generator.curation.candidatesConsidered).toBe(6)
+    expect(curated.generator.curation.score).toBeGreaterThan(
+      firstUnique.generator.curation.score
+    )
+    expect(curated.id).not.toBe(firstUnique.id)
   })
 })

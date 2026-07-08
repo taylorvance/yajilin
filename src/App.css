@@ -34,7 +34,7 @@
 }
 
 .board {
-  --cell-size: clamp(44px, 8vw, 64px);
+  --cell-size: clamp(36px, calc((100vw - 52px) / 7), 64px);
   display: grid;
   width: max-content;
   border: 2px solid var(--board-grid);
@@ -77,17 +77,12 @@
   z-index: 2;
 }
 
-.cell.active {
-  box-shadow: inset 0 0 0 3px var(--board-focus);
-  z-index: 1;
-}
-
 .cell.wall {
   background: var(--board-wall);
 }
 
 .cell.wall-incorrect {
-  box-shadow: inset 0 0 0 2px var(--board-invalid);
+  box-shadow: inset 0 0 0 5px var(--board-invalid);
 }
 
 .cell.clue {
@@ -103,41 +98,11 @@
 .cell.clue-completed {
   background: var(--board-clue-done);
   color: var(--board-clue-done-ink);
-}
-
-.cell.clue-completed::after,
-.cell.clue-incorrect::after,
-.cell.wall-incorrect::after {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  display: grid;
-  place-items: center;
-  width: 15px;
-  height: 15px;
-  border: 1px solid var(--board-state-border);
-  border-radius: 999px;
-  color: var(--board-state-ink);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.62rem;
-  font-weight: 900;
-  line-height: 1;
-  pointer-events: none;
-}
-
-.cell.clue-completed::after {
-  content: "✓";
-  background: var(--board-solved);
-}
-
-.cell.clue-incorrect::after,
-.cell.wall-incorrect::after {
-  content: "×";
-  background: var(--board-invalid);
+  box-shadow: inset 0 0 0 5px var(--board-solved);
 }
 
 .cell.clue-incorrect {
-  box-shadow: inset 0 0 0 2px var(--board-invalid);
+  box-shadow: inset 0 0 0 5px var(--board-invalid);
 }
 
 .path-mark,
@@ -204,6 +169,9 @@
 
 .arrow {
   color: inherit;
+  width: 0.9em;
+  height: 0.9em;
+  flex: 0 0 auto;
 }
 
 .secondary {

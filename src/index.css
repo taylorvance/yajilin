@@ -25,7 +25,7 @@
   --board-clue-done: var(--board-clue);
   --board-clue-done-ink: var(--board-clue-ink);
   --board-path: var(--board-wall);
-  --board-solved: #2e7d32;
+  --board-solved: #00a65a;
   --board-focus: #6c71c4;
   --board-invalid: #b3261e;
   --board-state-ink: #ffffff;

@@ -70,6 +70,8 @@ const DEFAULT_ASSIST_SETTINGS: AssistSettings = {
 }
 
 const THEME_CYCLE: ThemePreference[] = ['system', 'light', 'dark']
+const GENERATED_PUZZLE_ROWS = 7
+const GENERATED_PUZZLE_COLS = 7
 
 const getNextThemePreference = (
   currentPreference: ThemePreference,
@@ -91,7 +93,6 @@ function App() {
   const [edges, setEdges] = useState<boolean[]>(() =>
     createEdges(puzzle.rows, puzzle.cols)
   )
-  const [activeCell, setActiveCell] = useState<Point | null>(null)
   const [history, setHistory] = useState<HistoryState>({
     past: [],
     future: [],
@@ -134,7 +135,6 @@ function App() {
     dragStartSnapshotRef.current = null
     draggingRef.current = false
     suppressClickRef.current = false
-    setActiveCell(null)
   }, [])
 
   const commitState = useCallback((
@@ -190,8 +190,12 @@ function App() {
         .length + 1
     const nextPuzzle = {
       ...generatePlayPuzzle({
-        rows: 5,
-        cols: 5,
+        rows: GENERATED_PUZZLE_ROWS,
+        cols: GENERATED_PUZZLE_COLS,
+        maxAttempts: 50,
+        maxSolverNodes: 10_000,
+        curationCandidates: 1,
+        clueVariantsPerLayout: 1,
         seed: `ui-${Date.now()}`,
       }),
       title: `Generated ${generatedCount}`,
@@ -456,7 +460,6 @@ function App() {
         syncState(nextCells, nextEdges)
       }
       dragCellRef.current = to
-      setActiveCell(to)
     }
   }
 
@@ -466,7 +469,6 @@ function App() {
       return
     }
 
-    const point = { row, col }
     const index = cellIndex(row, col, puzzle.cols)
     const current = cellsRef.current[index]
     if (current.kind === 'clue') return
@@ -480,8 +482,6 @@ function App() {
     if (current.kind === 'path') {
       clearIncidentEdges(row, col, nextEdges)
     }
-
-    setActiveCell(point)
 
     commitState(nextCells, nextEdges, {
       actionKey: `cycle:${row}:${col}`,
@@ -643,7 +643,6 @@ function App() {
           cols={puzzle.cols}
           cells={cells}
           edges={edges}
-          activeCell={activeCell}
           clueStatuses={clueStatuses}
           incorrectWallIndexes={incorrectWallIndexes}
           isSolved={isSolved}
