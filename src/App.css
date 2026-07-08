@@ -21,11 +21,11 @@
 
 .toolbar {
   display: grid;
-  grid-template-columns: 180px 58px 58px 76px 38px;
+  grid-template-columns: 180px 38px 38px 38px 76px 38px;
   align-items: center;
   gap: 8px;
   justify-content: center;
-  width: min(100%, 442px);
+  width: min(100%, 456px);
 }
 
 .play-layout {

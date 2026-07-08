@@ -3,7 +3,7 @@ import {
   createProjectStorage,
   usePersistentState,
 } from '@taylorvance/tv-shared-web'
-import { FaRedo, FaUndo } from 'react-icons/fa'
+import { FaRandom, FaRedo, FaUndo } from 'react-icons/fa'
 import './App.css'
 import Grid, { type ClueStatus } from './components/Grid'
 import {
@@ -12,6 +12,7 @@ import {
   edgeIndexBetween,
   incidentEdgeIndexes,
 } from './logic/grid'
+import { generatePlayPuzzle } from './logic/generator'
 import {
   createPuzzleCells,
   starterPuzzles,
@@ -54,6 +55,7 @@ const DEFAULT_ASSIST_SETTINGS: AssistSettings = {
 }
 
 function App() {
+  const [puzzles, setPuzzles] = useState<PlayPuzzle[]>(starterPuzzles)
   const [puzzle, setPuzzle] = useState<PlayPuzzle>(starterPuzzles[0])
   const [cells, setCells] = useState<Cell[]>(() => createPuzzleCells(puzzle))
   const [edges, setEdges] = useState<boolean[]>(() =>
@@ -138,8 +140,27 @@ function App() {
 
   const loadPuzzle = (nextPuzzleId: string) => {
     const nextPuzzle =
-      starterPuzzles.find((candidate) => candidate.id === nextPuzzleId) ??
+      puzzles.find((candidate) => candidate.id === nextPuzzleId) ??
+      puzzles[0] ??
       starterPuzzles[0]
+    setPuzzle(nextPuzzle)
+    resetPuzzle(nextPuzzle)
+  }
+
+  const generateNextPuzzle = () => {
+    const generatedCount =
+      puzzles.filter((candidate) => candidate.id.startsWith('generated-'))
+        .length + 1
+    const nextPuzzle = {
+      ...generatePlayPuzzle({
+        rows: 5,
+        cols: 5,
+        seed: `ui-${Date.now()}`,
+      }),
+      title: `Generated ${generatedCount}`,
+    }
+
+    setPuzzles((currentPuzzles) => [...currentPuzzles, nextPuzzle])
     setPuzzle(nextPuzzle)
     resetPuzzle(nextPuzzle)
   }
@@ -457,12 +478,21 @@ function App() {
             value={puzzle.id}
             onChange={(event) => loadPuzzle(event.target.value)}
           >
-            {starterPuzzles.map((candidate) => (
+            {puzzles.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
                 {candidate.title}
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            aria-label="Generate puzzle"
+            title="Generate puzzle"
+            className="secondary"
+            onClick={generateNextPuzzle}
+          >
+            <FaRandom className="toolbar-icon" />
+          </button>
           <button
             type="button"
             aria-label="Undo"

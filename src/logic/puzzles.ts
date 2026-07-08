@@ -9,7 +9,7 @@ export type PuzzleClue = Point & {
 export type PlayPuzzle = {
   id: string
   title: string
-  difficulty: 'starter' | 'easy'
+  difficulty: 'starter' | 'easy' | 'medium' | 'hard'
   rows: number
   cols: number
   clues: PuzzleClue[]
