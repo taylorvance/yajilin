@@ -5,6 +5,7 @@
   font-weight: 400;
   color: var(--ink);
   background: var(--app-bg);
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -14,18 +15,45 @@
   --muted: #687080;
   --stroke: #d8dde5;
   --control: #ffffff;
-  --grid-heavy: #1f2937;
-  --cell: #ffffff;
-  --cell-hover: #edf7ff;
-  --wall: #111827;
-  --clue: #f7d36b;
-  --clue-done: #e7e9ee;
-  --clue-broken: #ffd8d8;
-  --clue-ink: #664400;
-  --path: #0d8f81;
-  --solved: #178b4f;
-  --focus: #4f8cff;
-  --warning: #a23a3a;
+  --accent: #0d8f81;
+  --board-grid: #586e75;
+  --board-cell: #fdf6e3;
+  --board-cell-hover: #eee8d5;
+  --board-wall: #268bd2;
+  --board-clue: #b58900;
+  --board-clue-ink: #002b36;
+  --board-clue-done: var(--board-clue);
+  --board-clue-done-ink: var(--board-clue-ink);
+  --board-path: var(--board-wall);
+  --board-solved: #2e7d32;
+  --board-focus: #6c71c4;
+  --board-invalid: #b3261e;
+  --board-state-ink: #ffffff;
+  --board-state-border: #fdf6e3;
+  --button-border: #0a6f65;
+  --button-ink: #ffffff;
+  --focus-ring: rgba(79, 140, 255, 0.35);
+  --panel-shadow: 0 18px 40px rgba(17, 24, 39, 0.12);
+  --settings-active-border: rgba(13, 143, 129, 0.35);
+  --settings-active-bg: rgba(13, 143, 129, 0.1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --app-bg: #0d1114;
+  --ink: #eff3f5;
+  --muted: #aab2b9;
+  --stroke: #3b434b;
+  --control: #181c20;
+  --accent: #52c7b8;
+  --board-cell: #002b36;
+  --board-cell-hover: #073642;
+  --button-border: #52c7b8;
+  --button-ink: #0d1114;
+  --focus-ring: rgba(138, 180, 255, 0.4);
+  --panel-shadow: 0 22px 52px rgba(0, 0, 0, 0.35);
+  --settings-active-border: rgba(82, 199, 184, 0.55);
+  --settings-active-bg: rgba(82, 199, 184, 0.14);
 }
 
 *,
@@ -47,11 +75,11 @@ select {
 }
 
 button {
-  border: 1px solid #0a6f65;
+  border: 1px solid var(--button-border);
   border-radius: 8px;
   padding: 0.58rem 0.9rem;
-  background: var(--path);
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--button-ink);
   font-weight: 700;
   cursor: pointer;
 }
@@ -65,12 +93,12 @@ select {
   border: 1px solid var(--stroke);
   border-radius: 8px;
   padding: 0 34px 0 10px;
-  background: #ffffff;
+  background: var(--control);
   color: var(--ink);
 }
 
 button:focus-visible,
 select:focus-visible {
-  outline: 3px solid rgba(79, 140, 255, 0.35);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }

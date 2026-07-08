@@ -68,7 +68,8 @@ The interface should stay quiet and stable.
 Assist features are explicit opt-ins, not a single vague mode.
 
 - Assist settings persist locally.
-- Clue feedback may dim satisfied clues and flag overfilled clues.
+- Rule feedback may mark completed clues, flag incorrect clues, and flag
+  orthogonally adjacent walls.
 - Clue feedback should not be required to solve a puzzle.
 - Automatic path completion is undecided and should not be enabled by default.
 

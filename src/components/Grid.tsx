@@ -9,8 +9,7 @@ import {
   type Direction,
   type Point,
 } from '../logic/types'
-
-export type ClueStatus = 'satisfied' | 'overfilled'
+import { type ClueStatus } from '../logic/validation'
 
 type GridProps = {
   rows: number
@@ -19,6 +18,7 @@ type GridProps = {
   edges: boolean[]
   activeCell: Point | null
   clueStatuses: (ClueStatus | null)[]
+  incorrectWallIndexes: Set<number>
   isSolved: boolean
   onCellClick: (row: number, col: number) => void
   onCellPointerDown: (row: number, col: number, button: number) => void
@@ -55,6 +55,7 @@ const Grid = ({
   edges,
   activeCell,
   clueStatuses,
+  incorrectWallIndexes,
   isSolved,
   onCellClick,
   onCellPointerDown,
@@ -66,7 +67,7 @@ const Grid = ({
       style={{
         gridTemplateColumns: `repeat(${cols}, var(--cell-size))`,
       }}
-      aria-label="Yajilin board"
+      aria-label={isSolved ? 'Yajilin board, solved' : 'Yajilin board'}
     >
       {Array.from({ length: rows }).map((_, row) =>
         Array.from({ length: cols }).map((__, col) => {
@@ -84,6 +85,9 @@ const Grid = ({
             cell.kind,
             isActive ? 'active' : '',
             clueStatus ? `clue-${clueStatus}` : '',
+            cell.kind === 'wall' && incorrectWallIndexes.has(index)
+              ? 'wall-incorrect'
+              : '',
             ...pathDirections.map((dir) => `path-${dir}`),
           ]
             .filter(Boolean)

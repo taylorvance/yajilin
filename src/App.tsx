@@ -2,10 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   createProjectStorage,
   usePersistentState,
+  useThemePreference,
+  type ThemePreference,
 } from '@taylorvance/tv-shared-web'
-import { FaRandom, FaRedo, FaUndo } from 'react-icons/fa'
+import {
+  FaAdjust,
+  FaMoon,
+  FaRandom,
+  FaRedo,
+  FaSun,
+  FaUndo,
+} from 'react-icons/fa'
 import './App.css'
-import Grid, { type ClueStatus } from './components/Grid'
+import Grid from './components/Grid'
 import {
   cellIndex,
   createEdges,
@@ -18,11 +27,17 @@ import {
   starterPuzzles,
   type PlayPuzzle,
 } from './logic/puzzles'
-import { validatePuzzle } from './logic/validation'
+import {
+  getAdjacentWallIndexes,
+  getClueStatus,
+  validatePuzzle,
+  type ClueStatus,
+} from './logic/validation'
 import { type Cell, type Point } from './logic/types'
 
 type AssistSettings = {
-  clueFeedback: boolean
+  ruleFeedback: boolean
+  clueFeedback?: boolean
 }
 
 type BoardSnapshot = {
@@ -51,7 +66,22 @@ type DragMode = 'draw' | 'erase'
 const appStorage = createProjectStorage('yajilin', { version: 1 })
 
 const DEFAULT_ASSIST_SETTINGS: AssistSettings = {
-  clueFeedback: false,
+  ruleFeedback: false,
+}
+
+const THEME_CYCLE: ThemePreference[] = ['system', 'light', 'dark']
+
+const getNextThemePreference = (
+  currentPreference: ThemePreference,
+): ThemePreference => {
+  const currentIndex = THEME_CYCLE.indexOf(currentPreference)
+  return THEME_CYCLE[(currentIndex + 1) % THEME_CYCLE.length]
+}
+
+const getThemeLabel = (preference: ThemePreference) => {
+  if (preference === 'system') return 'Auto'
+  if (preference === 'light') return 'Light'
+  return 'Dark'
 }
 
 function App() {
@@ -75,6 +105,11 @@ function App() {
       defaultValue: DEFAULT_ASSIST_SETTINGS,
     },
   )
+  const {
+    resolvedTheme,
+    setThemePreference,
+    themePreference,
+  } = useThemePreference(appStorage, { applyToDocument: true })
 
   const cellsRef = useRef(cells)
   const edgesRef = useRef(edges)
@@ -83,6 +118,8 @@ function App() {
   const dragCellRef = useRef<Point | null>(null)
   const dragStartSnapshotRef = useRef<BoardSnapshot | null>(null)
   const suppressClickRef = useRef(false)
+  const settingsButtonRef = useRef<HTMLButtonElement>(null)
+  const settingsPanelRef = useRef<HTMLElement>(null)
 
   const syncState = useCallback((nextCells: Cell[], nextEdges: boolean[]) => {
     cellsRef.current = nextCells
@@ -234,11 +271,24 @@ function App() {
         setIsSettingsOpen(false)
       }
     }
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (
+        settingsButtonRef.current?.contains(target) ||
+        settingsPanelRef.current?.contains(target)
+      ) {
+        return
+      }
+      setIsSettingsOpen(false)
+    }
 
     window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('pointerdown', handlePointerDown)
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('pointerdown', handlePointerDown)
     }
   }, [isSettingsOpen])
 
@@ -280,38 +330,27 @@ function App() {
   )
 
   const isSolved = completionIssues.length === 0
+  const ruleFeedbackEnabled =
+    assistSettings.ruleFeedback ?? assistSettings.clueFeedback ?? false
   const clueStatuses = useMemo<(ClueStatus | null)[]>(() => {
-    if (!assistSettings.clueFeedback) return []
+    if (!ruleFeedbackEnabled) return []
 
-    return cells.map((cell, index) => {
-      if (cell.kind !== 'clue') return null
-      let row = Math.floor(index / puzzle.cols)
-      let col = index % puzzle.cols
-      let wallCount = 0
-
-      while (true) {
-        if (cell.dir === 'up') row -= 1
-        if (cell.dir === 'right') col += 1
-        if (cell.dir === 'down') row += 1
-        if (cell.dir === 'left') col -= 1
-        if (
-          row < 0 ||
-          row >= puzzle.rows ||
-          col < 0 ||
-          col >= puzzle.cols
-        ) {
-          break
-        }
-        if (cells[cellIndex(row, col, puzzle.cols)].kind === 'wall') {
-          wallCount += 1
-        }
-      }
-
-      if (wallCount > cell.count) return 'overfilled'
-      if (wallCount === cell.count) return 'satisfied'
-      return null
-    })
-  }, [assistSettings.clueFeedback, cells, puzzle.cols, puzzle.rows])
+    return cells.map((cell, index) =>
+      cell.kind === 'clue'
+        ? getClueStatus(cells, puzzle.rows, puzzle.cols, {
+            row: Math.floor(index / puzzle.cols),
+            col: index % puzzle.cols,
+          })
+        : null
+    )
+  }, [cells, puzzle.cols, puzzle.rows, ruleFeedbackEnabled])
+  const incorrectWallIndexes = useMemo(
+    () =>
+      ruleFeedbackEnabled
+        ? getAdjacentWallIndexes(cells, puzzle.rows, puzzle.cols)
+        : new Set<number>(),
+    [cells, puzzle.cols, puzzle.rows, ruleFeedbackEnabled]
+  )
   const canUndo = history.past.length > 0
   const canRedo = history.future.length > 0
 
@@ -519,6 +558,7 @@ function App() {
             Reset
           </button>
           <button
+            ref={settingsButtonRef}
             type="button"
             aria-expanded={isSettingsOpen}
             aria-label="Settings"
@@ -544,19 +584,51 @@ function App() {
           </button>
         </div>
         {isSettingsOpen && (
-          <section className="settings-panel" aria-label="Settings">
+          <section
+            ref={settingsPanelRef}
+            className="settings-panel"
+            aria-label="Settings"
+          >
+            <div className="theme-setting">
+              <span>
+                <strong>Theme</strong>
+                <span>
+                  {getThemeLabel(themePreference)}
+                  {themePreference === 'system' && ` (${resolvedTheme})`}
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label={`Theme: ${getThemeLabel(themePreference)}. Change theme.`}
+                title={`Theme: ${getThemeLabel(themePreference)}`}
+                className="secondary theme-cycle-button"
+                onClick={() =>
+                  setThemePreference((currentPreference) =>
+                    getNextThemePreference(currentPreference),
+                  )
+                }
+              >
+                {themePreference === 'system' ? (
+                  <FaAdjust className="theme-icon" />
+                ) : themePreference === 'light' ? (
+                  <FaSun className="theme-icon" />
+                ) : (
+                  <FaMoon className="theme-icon" />
+                )}
+              </button>
+            </div>
             <label className="assist-toggle">
               <span>
-                <strong>Clue feedback</strong>
-                <span>Dim satisfied clues and flag overfilled clues.</span>
+                <strong>Rule feedback</strong>
+                <span>Mark completed clues and flag rule violations.</span>
               </span>
               <input
                 type="checkbox"
-                checked={assistSettings.clueFeedback}
+                checked={ruleFeedbackEnabled}
                 onChange={(event) =>
                   setAssistSettings((currentSettings) => ({
                     ...currentSettings,
-                    clueFeedback: event.target.checked,
+                    ruleFeedback: event.target.checked,
                   }))
                 }
               />
@@ -573,6 +645,7 @@ function App() {
           edges={edges}
           activeCell={activeCell}
           clueStatuses={clueStatuses}
+          incorrectWallIndexes={incorrectWallIndexes}
           isSolved={isSolved}
           onCellClick={handleCellClick}
           onCellPointerDown={handleCellPointerDown}

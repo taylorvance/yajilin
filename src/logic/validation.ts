@@ -5,6 +5,69 @@ type ValidationOptions = {
   requireComplete?: boolean
 }
 
+export type ClueStatus = 'completed' | 'incorrect'
+
+export const getAdjacentWallIndexes = (
+  cells: Cell[],
+  rows: number,
+  cols: number
+) => {
+  const adjacentWallIndexes = new Set<number>()
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const index = cellIndex(row, col, cols)
+      if (cells[index].kind !== 'wall') continue
+
+      const neighbors = [
+        { row: row + 1, col },
+        { row, col: col + 1 },
+      ]
+      neighbors.forEach((neighbor) => {
+        if (!inBounds(neighbor.row, neighbor.col, rows, cols)) return
+        const neighborIndex = cellIndex(neighbor.row, neighbor.col, cols)
+        if (cells[neighborIndex].kind !== 'wall') return
+        adjacentWallIndexes.add(index)
+        adjacentWallIndexes.add(neighborIndex)
+      })
+    }
+  }
+
+  return adjacentWallIndexes
+}
+
+export const getClueStatus = (
+  cells: Cell[],
+  rows: number,
+  cols: number,
+  start: Point
+): ClueStatus | null => {
+  const clue = cells[cellIndex(start.row, start.col, cols)]
+  if (clue.kind !== 'clue') return null
+
+  let wallCount = 0
+  let hasUnresolvedCell = false
+  let row = start.row
+  let col = start.col
+
+  while (true) {
+    if (clue.dir === 'up') row -= 1
+    if (clue.dir === 'right') col += 1
+    if (clue.dir === 'down') row += 1
+    if (clue.dir === 'left') col -= 1
+    if (!inBounds(row, col, rows, cols)) break
+
+    const cell = cells[cellIndex(row, col, cols)]
+    if (cell.kind === 'wall') wallCount += 1
+    if (cell.kind === 'empty') hasUnresolvedCell = true
+  }
+
+  if (wallCount > clue.count) return 'incorrect'
+  if (hasUnresolvedCell) return null
+  if (wallCount < clue.count) return 'incorrect'
+  return 'completed'
+}
+
 const countWallsInDirection = (
   cells: Cell[],
   rows: number,
@@ -35,7 +98,7 @@ export const validatePuzzle = (
   options: ValidationOptions = {}
 ) => {
   const issues: string[] = []
-  const wallAdjacency: Point[] = []
+  const adjacentWallIndexes = getAdjacentWallIndexes(cells, rows, cols)
 
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
@@ -43,23 +106,6 @@ export const validatePuzzle = (
       const cell = cells[index]
       if (options.requireComplete && cell.kind === 'empty') {
         issues.push(`Undecided cell at r${row + 1}c${col + 1}.`)
-      }
-      if (cell.kind === 'wall') {
-        const neighbors = [
-          { row: row - 1, col },
-          { row: row + 1, col },
-          { row, col: col - 1 },
-          { row, col: col + 1 },
-        ]
-        if (
-          neighbors.some((neighbor) => {
-            if (!inBounds(neighbor.row, neighbor.col, rows, cols)) return false
-            return cells[cellIndex(neighbor.row, neighbor.col, cols)].kind ===
-              'wall'
-          })
-        ) {
-          wallAdjacency.push({ row, col })
-        }
       }
       if (cell.kind === 'clue') {
         const count = countWallsInDirection(
@@ -78,7 +124,7 @@ export const validatePuzzle = (
     }
   }
 
-  if (wallAdjacency.length > 0) {
+  if (adjacentWallIndexes.size > 0) {
     issues.push('Adjacent walls detected; Yajilin walls cannot touch orthogonally.')
   }
 
