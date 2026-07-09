@@ -1,73 +1,35 @@
-# React + TypeScript + Vite
+# Yajilin
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A React + TypeScript Yajilin puzzle app focused on fast play and generated
+puzzles.
 
-Currently, two official plugins are available:
+The app provides a playable board, fixed clue cells, path and wall marking,
+drag-created loop segments, undo/redo, theme support, and optional rule
+feedback. Generated puzzles are validated for a unique solution and use an
+interactive generation profile so creating a new puzzle does not block the UI
+for long.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Commands
 
-## React Compiler
+- `pnpm install` installs dependencies.
+- `pnpm dev` starts the Vite dev server.
+- `pnpm lint` runs ESLint.
+- `pnpm test` runs the Vitest suite once.
+- `pnpm build` runs TypeScript checks and builds the production bundle.
+- `pnpm preview` serves the production build locally.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Project Structure
 
-## Expanding the ESLint configuration
+- `src/App.tsx` owns the main play state and controls.
+- `src/components/Grid.tsx` renders the board.
+- `src/logic/` contains grid helpers, puzzle fixtures, validation, solver, and
+  generator logic.
+- `SPEC.md` is the source of truth for intended product behavior.
+- `.declog.md` records significant implementation decisions.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Puzzle Generation
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Generation starts from a solved loop, places non-adjacent walls off the loop,
+derives clue cells, and uses an exact solver to require uniqueness. The current
+difficulty label is explicitly uncalibrated and should not be treated as a
+human difficulty rating.

@@ -98,7 +98,10 @@
 .cell.clue-completed {
   background: var(--board-clue-done);
   color: var(--board-clue-done-ink);
-  box-shadow: inset 0 0 0 5px var(--board-solved);
+}
+
+.cell.clue-completed .clue {
+  opacity: 0.48;
 }
 
 .cell.clue-incorrect {
