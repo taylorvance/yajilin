@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: taylorvance/tv-shared/.github/workflows/verify.yml@v1.1.0
+    with:
+      node-version: '22'
+      working-directory: .
+      lint-command: pnpm lint
+      test-command: pnpm test
+      build-command: pnpm build
