@@ -33,6 +33,56 @@
   justify-content: center;
 }
 
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.brand-badge,
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  padding: 7px 12px;
+  background: var(--control);
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.brand-badge:hover,
+.source-badge:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.brand-badge:focus-visible,
+.source-badge:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.brand-badge-icon,
+.brand-badge-icon svg,
+.source-badge-icon,
+.source-badge-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.brand-badge-label,
+.source-badge-label {
+  line-height: 1;
+}
+
 .board {
   --cell-size: clamp(36px, calc((100vw - 52px) / 7), 64px);
   display: grid;

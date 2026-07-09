@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  BrandBadge,
+  SourceBadge,
   createProjectStorage,
   usePersistentState,
   useThemePreference,
@@ -684,6 +686,23 @@ function App() {
           onCellPointerMove={handleCellPointerMove}
         />
       </main>
+
+      <footer className="app-footer">
+        <SourceBadge
+          aria-label="Open Yajilin source repository on GitHub"
+          className="source-badge"
+          href="https://github.com/taylorvance/yajilin"
+          iconClassName="source-badge-icon"
+          labelClassName="source-badge-label"
+          unstyled
+        />
+        <BrandBadge
+          className="brand-badge"
+          iconClassName="brand-badge-icon"
+          labelClassName="brand-badge-label"
+          unstyled
+        />
+      </footer>
     </div>
   )
 }
