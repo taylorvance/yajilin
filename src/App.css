@@ -41,7 +41,7 @@
   background: var(--board-grid);
   gap: 2px;
   position: relative;
-  touch-action: none;
+  touch-action: pinch-zoom;
   user-select: none;
 }
 

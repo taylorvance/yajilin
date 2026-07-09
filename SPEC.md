@@ -58,6 +58,10 @@ The interface should stay quiet and stable.
   or small check mark. There is no always-visible in-progress indicator.
 - Layout should not shift based on status text, puzzle title length, or other
   small content changes.
+- The layout is responsive and must not disable browser zoom.
+- One-finger movement that starts on the board is reserved for drawing. Page
+  scrolling remains available outside the board, and pinch zoom remains
+  available on the board.
 - Avoid side panels unless they directly support solving.
 - Avoid editor affordances in play mode.
 - Avoid in-app instructional prose unless it is necessary for a control label or

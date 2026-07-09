@@ -21,8 +21,13 @@ type GridProps = {
   incorrectWallIndexes: Set<number>
   isSolved: boolean
   onCellClick: (row: number, col: number) => void
-  onCellPointerDown: (row: number, col: number, button: number) => void
-  onCellPointerEnter: (row: number, col: number) => void
+  onCellPointerDown: (
+    row: number,
+    col: number,
+    button: number,
+    pointerId: number
+  ) => void
+  onCellPointerMove: (row: number, col: number, pointerId: number) => void
 }
 
 const directionFromTo = (from: Point, to: Point): Direction => {
@@ -65,7 +70,7 @@ const Grid = ({
   isSolved,
   onCellClick,
   onCellPointerDown,
-  onCellPointerEnter,
+  onCellPointerMove,
 }: GridProps) => {
   return (
     <section
@@ -74,6 +79,24 @@ const Grid = ({
         gridTemplateColumns: `repeat(${cols}, var(--cell-size))`,
       }}
       aria-label={isSolved ? 'Yajilin board, solved' : 'Yajilin board'}
+      onPointerMove={(event) => {
+        const hitElement = document.elementFromPoint(
+          event.clientX,
+          event.clientY
+        )
+        if (!(hitElement instanceof Element)) return
+
+        const cellElement = hitElement.closest<HTMLElement>(
+          '.cell[data-row][data-col]'
+        )
+        if (!cellElement || !event.currentTarget.contains(cellElement)) return
+
+        const row = Number(cellElement.dataset.row)
+        const col = Number(cellElement.dataset.col)
+        if (!Number.isInteger(row) || !Number.isInteger(col)) return
+
+        onCellPointerMove(row, col, event.pointerId)
+      }}
     >
       {Array.from({ length: rows }).map((_, row) =>
         Array.from({ length: cols }).map((__, col) => {
@@ -107,9 +130,8 @@ const Grid = ({
               data-col={col}
               onClick={() => onCellClick(row, col)}
               onPointerDown={(event) =>
-                onCellPointerDown(row, col, event.button)
+                onCellPointerDown(row, col, event.button, event.pointerId)
               }
-              onPointerEnter={() => onCellPointerEnter(row, col)}
             >
               {cell.kind === 'path' && (
                 <span className="path-mark" aria-hidden="true">

@@ -115,6 +115,7 @@ function App() {
   const cellsRef = useRef(cells)
   const edgesRef = useRef(edges)
   const draggingRef = useRef(false)
+  const activePointerIdRef = useRef<number | null>(null)
   const dragModeRef = useRef<DragMode | null>(null)
   const dragCellRef = useRef<Point | null>(null)
   const dragStartSnapshotRef = useRef<BoardSnapshot | null>(null)
@@ -130,6 +131,7 @@ function App() {
   }, [])
 
   const resetInteraction = useCallback(() => {
+    activePointerIdRef.current = null
     dragCellRef.current = null
     dragModeRef.current = null
     dragStartSnapshotRef.current = null
@@ -251,19 +253,39 @@ function App() {
   }, [edges])
 
   useEffect(() => {
-    const stopDragging = () => {
+    const clearDrag = () => {
+      activePointerIdRef.current = null
       draggingRef.current = false
       dragCellRef.current = null
       dragModeRef.current = null
       dragStartSnapshotRef.current = null
     }
+    const stopDragging = (event: PointerEvent) => {
+      if (activePointerIdRef.current !== event.pointerId) return
+      const dragStartSnapshot = dragStartSnapshotRef.current
+      if (dragStartSnapshot) {
+        commitState(cellsRef.current, edgesRef.current, {
+          historySnapshot: dragStartSnapshot,
+        })
+      }
+      clearDrag()
+    }
+    const cancelDragging = (event: PointerEvent) => {
+      if (activePointerIdRef.current !== event.pointerId) return
+      const dragStartSnapshot = dragStartSnapshotRef.current
+      if (dragStartSnapshot) {
+        syncState(dragStartSnapshot.cells, dragStartSnapshot.edges)
+      }
+      suppressClickRef.current = false
+      clearDrag()
+    }
     window.addEventListener('pointerup', stopDragging)
-    window.addEventListener('pointercancel', stopDragging)
+    window.addEventListener('pointercancel', cancelDragging)
     return () => {
       window.removeEventListener('pointerup', stopDragging)
-      window.removeEventListener('pointercancel', stopDragging)
+      window.removeEventListener('pointercancel', cancelDragging)
     }
-  }, [])
+  }, [commitState, syncState])
 
   useEffect(() => {
     if (!isSettingsOpen) {
@@ -453,12 +475,8 @@ function App() {
           cells: cellsRef.current,
           edges: edgesRef.current,
         }
-        commitState(nextCells, nextEdges, {
-          historySnapshot: dragStartSnapshotRef.current,
-        })
-      } else {
-        syncState(nextCells, nextEdges)
       }
+      syncState(nextCells, nextEdges)
       dragCellRef.current = to
     }
   }
@@ -488,10 +506,16 @@ function App() {
     })
   }
 
-  const handleCellPointerDown = (row: number, col: number, button: number) => {
-    if (button !== 0) return
+  const handleCellPointerDown = (
+    row: number,
+    col: number,
+    button: number,
+    pointerId: number
+  ) => {
+    if (button !== 0 || activePointerIdRef.current !== null) return
     const cell = cellsRef.current[cellIndex(row, col, puzzle.cols)]
     if (cell.kind === 'clue' || cell.kind === 'wall') return
+    activePointerIdRef.current = pointerId
     draggingRef.current = true
     dragModeRef.current = null
     dragCellRef.current = { row, col }
@@ -499,8 +523,17 @@ function App() {
     suppressClickRef.current = false
   }
 
-  const handleCellPointerEnter = (row: number, col: number) => {
-    if (!draggingRef.current) return
+  const handleCellPointerMove = (
+    row: number,
+    col: number,
+    pointerId: number
+  ) => {
+    if (
+      !draggingRef.current ||
+      activePointerIdRef.current !== pointerId
+    ) {
+      return
+    }
     const next = { row, col }
     if (!areAdjacent(dragCellRef.current, next)) return
     suppressClickRef.current = true
@@ -648,7 +681,7 @@ function App() {
           isSolved={isSolved}
           onCellClick={handleCellClick}
           onCellPointerDown={handleCellPointerDown}
-          onCellPointerEnter={handleCellPointerEnter}
+          onCellPointerMove={handleCellPointerMove}
         />
       </main>
     </div>
