@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createPuzzleCells, createSolutionState, starterPuzzles } from './puzzles'
+import {
+  createPuzzleCells,
+  createSolutionState,
+  starterPuzzles,
+} from './puzzles'
 import { validatePuzzle } from './validation'
 
 describe('starter puzzles', () => {
@@ -8,9 +12,15 @@ describe('starter puzzles', () => {
       const solution = createSolutionState(puzzle)
 
       expect(
-        validatePuzzle(solution.cells, solution.edges, puzzle.rows, puzzle.cols, {
-          requireComplete: true,
-        })
+        validatePuzzle(
+          solution.cells,
+          solution.edges,
+          puzzle.rows,
+          puzzle.cols,
+          {
+            requireComplete: true,
+          },
+        ),
       ).toEqual([])
     })
   })
@@ -20,7 +30,7 @@ describe('starter puzzles', () => {
       const cells = createPuzzleCells(puzzle)
       const clueCount = cells.filter((cell) => cell.kind === 'clue').length
       const playerMarkCount = cells.filter(
-        (cell) => cell.kind === 'path' || cell.kind === 'wall'
+        (cell) => cell.kind === 'path' || cell.kind === 'wall',
       ).length
 
       expect(clueCount).toBe(puzzle.clues.length)

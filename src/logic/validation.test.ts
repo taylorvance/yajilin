@@ -88,9 +88,7 @@ describe('getClueStatus', () => {
     cells[1] = { kind: 'path' }
     cells[2] = { kind: 'path' }
 
-    expect(getClueStatus(cells, 1, 3, { row: 0, col: 0 })).toBe(
-      'completed'
-    )
+    expect(getClueStatus(cells, 1, 3, { row: 0, col: 0 })).toBe('completed')
   })
 
   it('requires non-wall cells to be resolved for numbered clues', () => {
@@ -103,9 +101,7 @@ describe('getClueStatus', () => {
 
     cells[3] = { kind: 'path' }
 
-    expect(getClueStatus(cells, 1, 4, { row: 0, col: 0 })).toBe(
-      'completed'
-    )
+    expect(getClueStatus(cells, 1, 4, { row: 0, col: 0 })).toBe('completed')
   })
 
   it('flags overfilled clues as incorrect even when their ray is unresolved', () => {
@@ -114,9 +110,7 @@ describe('getClueStatus', () => {
     cells[1] = { kind: 'wall' }
     cells[2] = { kind: 'wall' }
 
-    expect(getClueStatus(cells, 1, 4, { row: 0, col: 0 })).toBe(
-      'incorrect'
-    )
+    expect(getClueStatus(cells, 1, 4, { row: 0, col: 0 })).toBe('incorrect')
   })
 
   it('flags underfilled clues as incorrect once their ray is resolved', () => {
@@ -126,9 +120,7 @@ describe('getClueStatus', () => {
     cells[2] = { kind: 'path' }
     cells[3] = { kind: 'path' }
 
-    expect(getClueStatus(cells, 1, 4, { row: 0, col: 0 })).toBe(
-      'incorrect'
-    )
+    expect(getClueStatus(cells, 1, 4, { row: 0, col: 0 })).toBe('incorrect')
   })
 
   it('treats fixed clues in the ray as resolved', () => {
@@ -137,9 +129,7 @@ describe('getClueStatus', () => {
     cells[1] = { kind: 'clue', dir: 'left', count: 0 }
     cells[2] = { kind: 'path' }
 
-    expect(getClueStatus(cells, 1, 3, { row: 0, col: 0 })).toBe(
-      'completed'
-    )
+    expect(getClueStatus(cells, 1, 3, { row: 0, col: 0 })).toBe('completed')
   })
 })
 

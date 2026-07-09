@@ -15,7 +15,7 @@ describe('generatePlayPuzzle', () => {
     const solution = createSolutionState(puzzle)
     const givenCells = createPuzzleCells(puzzle)
     const playerMarkCount = givenCells.filter(
-      (cell) => cell.kind === 'path' || cell.kind === 'wall'
+      (cell) => cell.kind === 'path' || cell.kind === 'wall',
     ).length
     const solutionCount = countPuzzleSolutions(puzzle, {
       maxSolutions: 2,
@@ -26,7 +26,7 @@ describe('generatePlayPuzzle', () => {
     expect(
       validatePuzzle(solution.cells, solution.edges, puzzle.rows, puzzle.cols, {
         requireComplete: true,
-      })
+      }),
     ).toEqual([])
     expect(playerMarkCount).toBe(0)
     expect(puzzle.clues.length).toBeGreaterThan(1)
@@ -57,7 +57,7 @@ describe('generatePlayPuzzle', () => {
 
     expect(curated.generator.curation.candidatesConsidered).toBe(6)
     expect(curated.generator.curation.score).toBeGreaterThan(
-      firstUnique.generator.curation.score
+      firstUnique.generator.curation.score,
     )
     expect(curated.id).not.toBe(firstUnique.id)
   })

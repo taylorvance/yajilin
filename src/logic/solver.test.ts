@@ -20,7 +20,7 @@ describe('countPuzzleSolutions', () => {
         cols: 4,
         clues: [],
       },
-      { maxSolutions: 2 }
+      { maxSolutions: 2 },
     )
 
     expect(result.count).toBe(2)

@@ -102,6 +102,10 @@ The internal puzzle model separates givens, player state, and solution data.
   debugging.
 - A player solve is accepted by rule validation, not by comparing to a single
   stored solution.
+- Puzzle givens have a compact, versioned URL representation containing the
+  dimensions and clues. Shared puzzle URLs do not depend on regenerating from a
+  seed and do not expose a hidden solution.
+- Player marks and history are not part of the puzzle URL.
 
 Current hand-authored fixtures are provisional UI smoke tests. They are not a
 quality bar for real generated puzzles.
@@ -157,7 +161,8 @@ Difficulty is an estimate, not an authority.
 - What board sizes should be generated first?
 - Should generated puzzles expose difficulty labels initially, or keep labels
   hidden until calibrated?
-- Should the app include import/export before the generator is reliable?
+- Should shared URLs optionally include player progress or remain
+  puzzle-definition-only?
 - Should assist mode include local forced-path completion for tunnels, corners,
   or other unambiguous path cells?
 - What bookmark and skip-back UI should the app support?

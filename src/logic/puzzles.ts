@@ -6,17 +6,23 @@ export type PuzzleClue = Point & {
   count: number
 }
 
+export type PuzzleSolution = {
+  walls: Point[]
+  loop: Point[]
+}
+
 export type PlayPuzzle = {
   id: string
   title: string
-  difficulty: 'starter' | 'easy' | 'medium' | 'hard'
+  difficulty: 'unknown' | 'starter' | 'easy' | 'medium' | 'hard'
   rows: number
   cols: number
   clues: PuzzleClue[]
-  solution: {
-    walls: Point[]
-    loop: Point[]
-  }
+  solution?: PuzzleSolution
+}
+
+export type SolvedPlayPuzzle = PlayPuzzle & {
+  solution: PuzzleSolution
 }
 
 const perimeterLoop = (rows: number, cols: number): Point[] => {
@@ -30,7 +36,7 @@ const perimeterLoop = (rows: number, cols: number): Point[] => {
   return loop
 }
 
-export const starterPuzzles: PlayPuzzle[] = [
+export const starterPuzzles: SolvedPlayPuzzle[] = [
   {
     id: 'ringlet',
     title: 'Ringlet',
@@ -113,7 +119,7 @@ export const createPuzzleCells = (puzzle: PlayPuzzle): Cell[] => {
   return cells
 }
 
-export const createSolutionState = (puzzle: PlayPuzzle) => {
+export const createSolutionState = (puzzle: SolvedPlayPuzzle) => {
   const cells = createPuzzleCells(puzzle)
   const edges = createEdges(puzzle.rows, puzzle.cols)
 

@@ -1,8 +1,4 @@
-import {
-  cellIndex,
-  edgeEndpoints,
-  incidentEdgeIndexes,
-} from '../logic/grid'
+import { cellIndex, edgeEndpoints, incidentEdgeIndexes } from '../logic/grid'
 import {
   FaArrowDown,
   FaArrowLeft,
@@ -25,7 +21,7 @@ type GridProps = {
     row: number,
     col: number,
     button: number,
-    pointerId: number
+    pointerId: number,
   ) => void
   onCellPointerMove: (row: number, col: number, pointerId: number) => void
 }
@@ -49,7 +45,7 @@ const getPathDirections = (
   col: number,
   rows: number,
   cols: number,
-  edges: boolean[]
+  edges: boolean[],
 ) =>
   incidentEdgeIndexes(row, col, rows, cols)
     .filter((edgeIndex) => edges[edgeIndex])
@@ -82,12 +78,12 @@ const Grid = ({
       onPointerMove={(event) => {
         const hitElement = document.elementFromPoint(
           event.clientX,
-          event.clientY
+          event.clientY,
         )
         if (!(hitElement instanceof Element)) return
 
         const cellElement = hitElement.closest<HTMLElement>(
-          '.cell[data-row][data-col]'
+          '.cell[data-row][data-col]',
         )
         if (!cellElement || !event.currentTarget.contains(cellElement)) return
 
@@ -145,17 +141,14 @@ const Grid = ({
               {cell.kind === 'clue' && (
                 <span className="clue">
                   {ClueDirectionIcon && (
-                    <ClueDirectionIcon
-                      aria-hidden="true"
-                      className="arrow"
-                    />
+                    <ClueDirectionIcon aria-hidden="true" className="arrow" />
                   )}
                   <span>{cell.count}</span>
                 </span>
               )}
             </button>
           )
-        })
+        }),
       )}
     </section>
   )

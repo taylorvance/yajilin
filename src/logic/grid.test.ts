@@ -8,13 +8,13 @@ import {
 
 const pointsMatch = (
   a: { row: number; col: number },
-  b: { row: number; col: number }
+  b: { row: number; col: number },
 ) => a.row === b.row && a.col === b.col
 
 describe('grid helpers', () => {
   it('buildGridTemplate alternates cell and edge sizes', () => {
     expect(buildGridTemplate(3)).toBe(
-      'var(--cell-size) var(--edge-size) var(--cell-size) var(--edge-size) var(--cell-size)'
+      'var(--cell-size) var(--edge-size) var(--cell-size) var(--edge-size) var(--cell-size)',
     )
   })
 
@@ -27,7 +27,7 @@ describe('grid helpers', () => {
     const [a, b] = edgeEndpoints(index, rows, cols)
     expect(
       (pointsMatch(a, start) && pointsMatch(b, end)) ||
-        (pointsMatch(a, end) && pointsMatch(b, start))
+        (pointsMatch(a, end) && pointsMatch(b, start)),
     ).toBe(true)
   })
 
@@ -40,7 +40,7 @@ describe('grid helpers', () => {
     const [a, b] = edgeEndpoints(index, rows, cols)
     expect(
       (pointsMatch(a, start) && pointsMatch(b, end)) ||
-        (pointsMatch(a, end) && pointsMatch(b, start))
+        (pointsMatch(a, end) && pointsMatch(b, start)),
     ).toBe(true)
   })
 

@@ -9,6 +9,8 @@ import {
   createSolutionState,
   type PlayPuzzle,
   type PuzzleClue,
+  type PuzzleSolution,
+  type SolvedPlayPuzzle,
 } from './puzzles'
 import { countPuzzleSolutions } from './solver'
 import { directions, type Cell, type Direction, type Point } from './types'
@@ -45,6 +47,7 @@ export type GeneratedCurationEstimate = {
 }
 
 export type GeneratedPlayPuzzle = PlayPuzzle & {
+  solution: PuzzleSolution
   generator: {
     seed: number | string
     attempts: number
@@ -87,7 +90,7 @@ const createSeededRandom = (seed: number | string): Random => {
 const randomInt = (random: Random, min: number, max: number) =>
   min + Math.floor(random() * (max - min + 1))
 
-const shuffle = <T,>(items: T[], random: Random) => {
+const shuffle = <T>(items: T[], random: Random) => {
   const next = items.slice()
   for (let index = next.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(random() * (index + 1))
@@ -133,7 +136,7 @@ const generateLoop = (
   cols: number,
   minCoverage: number,
   maxCoverage: number,
-  random: Random
+  random: Random,
 ) => {
   const total = rows * cols
   const minLen = Math.max(4, Math.floor(total * minCoverage))
@@ -160,7 +163,7 @@ const generateLoop = (
         length >= minLen &&
         neighbors.some(
           (candidate) =>
-            candidate.row === start.row && candidate.col === start.col
+            candidate.row === start.row && candidate.col === start.col,
         )
       if (canClose && (length >= maxLen || random() < 0.35)) {
         return true
@@ -172,7 +175,7 @@ const generateLoop = (
           const index = cellIndex(neighbor.row, neighbor.col, cols)
           return !visited.has(index)
         }),
-        random
+        random,
       )
 
       for (const next of choices) {
@@ -199,7 +202,7 @@ const countWallsInDirection = (
   rows: number,
   cols: number,
   start: Point,
-  dir: Direction
+  dir: Direction,
 ) => {
   let count = 0
   let row = start.row
@@ -222,7 +225,7 @@ const countEligibleCellsInDirection = (
   cols: number,
   start: Point,
   dir: Direction,
-  clueIndexes: Set<number>
+  clueIndexes: Set<number>,
 ) => {
   let count = 0
   let row = start.row
@@ -244,7 +247,7 @@ const hasAdjacentWall = (
   index: number,
   wallIndexes: Set<number>,
   rows: number,
-  cols: number
+  cols: number,
 ) => {
   const point = pointFromIndex(index, cols)
   return [
@@ -255,7 +258,7 @@ const hasAdjacentWall = (
   ].some(
     (neighbor) =>
       inBounds(neighbor.row, neighbor.col, rows, cols) &&
-      wallIndexes.has(cellIndex(neighbor.row, neighbor.col, cols))
+      wallIndexes.has(cellIndex(neighbor.row, neighbor.col, cols)),
   )
 }
 
@@ -263,7 +266,7 @@ const chooseWallIndexes = (
   offLoopIndexes: number[],
   rows: number,
   cols: number,
-  random: Random
+  random: Random,
 ) => {
   const minWalls = Math.max(1, Math.floor(offLoopIndexes.length * 0.25))
   const maxWalls = Math.max(minWalls, Math.floor(offLoopIndexes.length * 0.55))
@@ -285,7 +288,7 @@ const chooseDirection = (
   clueIndexes: Set<number>,
   rows: number,
   cols: number,
-  random: Random
+  random: Random,
 ) => {
   const weightedDirections = directions.flatMap((dir) => {
     const rayLength = countEligibleCellsInDirection(
@@ -293,26 +296,17 @@ const chooseDirection = (
       cols,
       point,
       dir,
-      clueIndexes
+      clueIndexes,
     )
     if (rayLength === 0) return []
 
-    const wallCount = countWallsInDirection(
-      wallIndexes,
-      rows,
-      cols,
-      point,
-      dir
-    )
+    const wallCount = countWallsInDirection(wallIndexes, rows, cols, point, dir)
     const isNonTrivial = wallCount > 0 && wallCount < rayLength
-    const weight = isNonTrivial
-      ? 12 + rayLength * 2
-      : wallCount > 0
-        ? 3
-        : 1
+    const weight = isNonTrivial ? 12 + rayLength * 2 : wallCount > 0 ? 3 : 1
     return Array.from({ length: weight }, () => dir)
   })
-  const choices = weightedDirections.length > 0 ? weightedDirections : directions
+  const choices =
+    weightedDirections.length > 0 ? weightedDirections : directions
 
   return choices[Math.floor(random() * choices.length)]
 }
@@ -322,36 +316,35 @@ const buildClues = (
   wallIndexes: Set<number>,
   rows: number,
   cols: number,
-  random: Random
+  random: Random,
 ): PuzzleClue[] => {
   const clueIndexes = new Set(
-    offLoopIndexes.filter((index) => !wallIndexes.has(index))
+    offLoopIndexes.filter((index) => !wallIndexes.has(index)),
   )
 
-  return Array.from(clueIndexes)
-    .map((index) => {
-      const point = pointFromIndex(index, cols)
-      const dir = chooseDirection(
-        point,
-        wallIndexes,
-        clueIndexes,
-        rows,
-        cols,
-        random
-      )
-      return {
-        ...point,
-        dir,
-        count: countWallsInDirection(wallIndexes, rows, cols, point, dir),
-      }
-    })
+  return Array.from(clueIndexes).map((index) => {
+    const point = pointFromIndex(index, cols)
+    const dir = chooseDirection(
+      point,
+      wallIndexes,
+      clueIndexes,
+      rows,
+      cols,
+      random,
+    )
+    return {
+      ...point,
+      dir,
+      count: countWallsInDirection(wallIndexes, rows, cols, point, dir),
+    }
+  })
 }
 
 const clueRayIndexes = (
   clue: PuzzleClue,
   rows: number,
   cols: number,
-  clueIndexes: Set<number>
+  clueIndexes: Set<number>,
 ) => {
   const indexes: number[] = []
   let row = clue.row
@@ -375,13 +368,13 @@ type PuzzleQuality = Omit<GeneratedCurationEstimate, 'candidatesConsidered'>
 
 const assessPuzzleQuality = (
   puzzle: PlayPuzzle,
-  difficulty: GeneratedDifficultyEstimate
+  difficulty: GeneratedDifficultyEstimate,
 ): PuzzleQuality => {
   const clueIndexes = new Set(
-    puzzle.clues.map((clue) => cellIndex(clue.row, clue.col, puzzle.cols))
+    puzzle.clues.map((clue) => cellIndex(clue.row, clue.col, puzzle.cols)),
   )
   const rays = puzzle.clues.map((clue) =>
-    clueRayIndexes(clue, puzzle.rows, puzzle.cols, clueIndexes)
+    clueRayIndexes(clue, puzzle.rows, puzzle.cols, clueIndexes),
   )
   const nonTrivialClues = puzzle.clues.filter((clue, index) => {
     const rayLength = rays[index].length
@@ -426,7 +419,7 @@ const assessPuzzleQuality = (
 
 const estimateDifficulty = (
   searchDecisionDepth: number,
-  searchNodes: number
+  searchNodes: number,
 ): GeneratedDifficultyEstimate => {
   const label =
     searchDecisionDepth <= 1
@@ -445,7 +438,7 @@ const estimateDifficulty = (
   }
 }
 
-const solvedCellsFromPuzzle = (puzzle: PlayPuzzle): Cell[] => {
+const solvedCellsFromPuzzle = (puzzle: SolvedPlayPuzzle): Cell[] => {
   const cells = createCells(puzzle.rows, puzzle.cols)
 
   puzzle.clues.forEach((clue) => {
@@ -468,7 +461,7 @@ const solvedCellsFromPuzzle = (puzzle: PlayPuzzle): Cell[] => {
 }
 
 export const generatePlayPuzzle = (
-  options: GeneratePlayPuzzleOptions = {}
+  options: GeneratePlayPuzzleOptions = {},
 ): GeneratedPlayPuzzle => {
   const rows = options.rows ?? DEFAULT_ROWS
   const cols = options.cols ?? DEFAULT_COLS
@@ -481,17 +474,17 @@ export const generatePlayPuzzle = (
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
   const curationCandidates = Math.max(
     1,
-    options.curationCandidates ?? DEFAULT_CURATION_CANDIDATES
+    options.curationCandidates ?? DEFAULT_CURATION_CANDIDATES,
   )
   const clueVariantsPerLayout = Math.max(
     1,
-    options.clueVariantsPerLayout ?? DEFAULT_CLUE_VARIANTS_PER_LAYOUT
+    options.clueVariantsPerLayout ?? DEFAULT_CLUE_VARIANTS_PER_LAYOUT,
   )
   const minLoopCoverage = options.minLoopCoverage ?? 0.52
   const maxLoopCoverage = options.maxLoopCoverage ?? 0.72
   const maxSolverNodes = options.maxSolverNodes ?? DEFAULT_MAX_SOLVER_NODES
   const candidates: Array<{
-    puzzle: PlayPuzzle
+    puzzle: SolvedPlayPuzzle
     uniquenessSearchNodes: number
     difficulty: GeneratedDifficultyEstimate
     quality: PuzzleQuality
@@ -506,13 +499,14 @@ export const generatePlayPuzzle = (
       cols,
       minLoopCoverage,
       maxLoopCoverage,
-      random
+      random,
     )
     const loopIndexes = new Set(
-      loop.map((point) => cellIndex(point.row, point.col, cols))
+      loop.map((point) => cellIndex(point.row, point.col, cols)),
     )
-    const offLoopIndexes = Array.from({ length: rows * cols }, (_, index) =>
-      index
+    const offLoopIndexes = Array.from(
+      { length: rows * cols },
+      (_, index) => index,
     ).filter((index) => !loopIndexes.has(index))
 
     if (offLoopIndexes.length < 3) continue
@@ -520,30 +514,17 @@ export const generatePlayPuzzle = (
     const wallIndexes = chooseWallIndexes(offLoopIndexes, rows, cols, random)
     if (!wallIndexes) continue
 
-    for (
-      let variant = 1;
-      variant <= clueVariantsPerLayout;
-      variant += 1
-    ) {
-      const clues = buildClues(
-        offLoopIndexes,
-        wallIndexes,
-        rows,
-        cols,
-        random
-      )
+    for (let variant = 1; variant <= clueVariantsPerLayout; variant += 1) {
+      const clues = buildClues(offLoopIndexes, wallIndexes, rows, cols, random)
       if (clues.length < 2) continue
 
       const clueSignature = clues
-        .map(
-          (clue) =>
-            `${clue.row},${clue.col},${clue.dir},${clue.count}`
-        )
+        .map((clue) => `${clue.row},${clue.col},${clue.dir},${clue.count}`)
         .join('|')
       if (seenClueSignatures.has(clueSignature)) continue
       seenClueSignatures.add(clueSignature)
 
-      const puzzle: PlayPuzzle = {
+      const puzzle: SolvedPlayPuzzle = {
         id: `generated-${String(seed)}-${attempt}-${variant}`,
         title: `Generated ${rows}x${cols}`,
         difficulty: 'easy',
@@ -552,7 +533,7 @@ export const generatePlayPuzzle = (
         clues,
         solution: {
           walls: Array.from(wallIndexes, (index) =>
-            pointFromIndex(index, cols)
+            pointFromIndex(index, cols),
           ),
           loop,
         },
@@ -563,7 +544,7 @@ export const generatePlayPuzzle = (
         solution.edges,
         rows,
         cols,
-        { requireComplete: true }
+        { requireComplete: true },
       )
 
       if (issues.length > 0) continue
@@ -578,7 +559,7 @@ export const generatePlayPuzzle = (
 
       const difficulty = estimateDifficulty(
         uniqueness.maxDecisionDepth,
-        uniqueness.nodes
+        uniqueness.nodes,
       )
       candidates.push({
         puzzle,
@@ -593,14 +574,15 @@ export const generatePlayPuzzle = (
     if (candidates.length >= curationCandidates) break
   }
 
-  const selected = candidates.reduce<
-    (typeof candidates)[number] | undefined
-  >((best, candidate) => {
-    if (!best || candidate.quality.score > best.quality.score) {
-      return candidate
-    }
-    return best
-  }, undefined)
+  const selected = candidates.reduce<(typeof candidates)[number] | undefined>(
+    (best, candidate) => {
+      if (!best || candidate.quality.score > best.quality.score) {
+        return candidate
+      }
+      return best
+    },
+    undefined,
+  )
 
   if (selected) {
     return {
@@ -620,7 +602,7 @@ export const generatePlayPuzzle = (
   }
 
   throw new Error(
-    `Unable to generate a unique ${rows}x${cols} puzzle after ${maxAttempts} attempts.`
+    `Unable to generate a unique ${rows}x${cols} puzzle after ${maxAttempts} attempts.`,
   )
 }
 
@@ -629,7 +611,7 @@ export const generatePuzzle = (
   cols: number,
   loopCoverage: number,
   wallDensity: number,
-  clueDensity: number
+  clueDensity: number,
 ) => {
   void wallDensity
   void clueDensity

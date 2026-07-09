@@ -3,9 +3,12 @@ import {
   BrandBadge,
   SourceBadge,
   createProjectStorage,
+  useHotkeys,
   usePersistentState,
   useThemePreference,
+  useUrlState,
   type ThemePreference,
+  type ValueCodec,
 } from '@taylorvance/tv-shared-web'
 import {
   FaAdjust,
@@ -24,6 +27,7 @@ import {
   incidentEdgeIndexes,
 } from './logic/grid'
 import { generatePlayPuzzle } from './logic/generator'
+import { decodePlayPuzzle, encodePlayPuzzle } from './logic/puzzleUrl'
 import {
   createPuzzleCells,
   starterPuzzles,
@@ -75,6 +79,23 @@ const THEME_CYCLE: ThemePreference[] = ['system', 'light', 'dark']
 const GENERATED_PUZZLE_ROWS = 7
 const GENERATED_PUZZLE_COLS = 7
 
+const puzzleUrlCodec: ValueCodec<string> = {
+  parse: (encoded) => {
+    decodePlayPuzzle(encoded)
+    return encoded
+  },
+  serialize: (encoded) => encoded,
+}
+
+const starterPuzzlesByEncoding = new Map(
+  starterPuzzles.map((puzzle) => [encodePlayPuzzle(puzzle), puzzle]),
+)
+
+const resolveUrlPuzzle = (encoded: string) =>
+  encoded
+    ? (starterPuzzlesByEncoding.get(encoded) ?? decodePlayPuzzle(encoded))
+    : starterPuzzles[0]
+
 const getNextThemePreference = (
   currentPreference: ThemePreference,
 ): ThemePreference => {
@@ -89,11 +110,24 @@ const getThemeLabel = (preference: ThemePreference) => {
 }
 
 function App() {
-  const [puzzles, setPuzzles] = useState<PlayPuzzle[]>(starterPuzzles)
-  const [puzzle, setPuzzle] = useState<PlayPuzzle>(starterPuzzles[0])
+  const [encodedPuzzle, setEncodedPuzzle] = useUrlState('p', {
+    codec: puzzleUrlCodec,
+    defaultValue: '',
+    history: 'push',
+  })
+  const urlPuzzle = useMemo(
+    () => resolveUrlPuzzle(encodedPuzzle),
+    [encodedPuzzle],
+  )
+  const [puzzles, setPuzzles] = useState<PlayPuzzle[]>(() =>
+    starterPuzzles.some((candidate) => candidate.id === urlPuzzle.id)
+      ? starterPuzzles
+      : [...starterPuzzles, urlPuzzle],
+  )
+  const [puzzle, setPuzzle] = useState<PlayPuzzle>(urlPuzzle)
   const [cells, setCells] = useState<Cell[]>(() => createPuzzleCells(puzzle))
   const [edges, setEdges] = useState<boolean[]>(() =>
-    createEdges(puzzle.rows, puzzle.cols)
+    createEdges(puzzle.rows, puzzle.cols),
   )
   const [history, setHistory] = useState<HistoryState>({
     past: [],
@@ -108,11 +142,8 @@ function App() {
       defaultValue: DEFAULT_ASSIST_SETTINGS,
     },
   )
-  const {
-    resolvedTheme,
-    setThemePreference,
-    themePreference,
-  } = useThemePreference(appStorage, { applyToDocument: true })
+  const { resolvedTheme, setThemePreference, themePreference } =
+    useThemePreference(appStorage, { applyToDocument: true })
 
   const cellsRef = useRef(cells)
   const edgesRef = useRef(edges)
@@ -141,43 +172,52 @@ function App() {
     suppressClickRef.current = false
   }, [])
 
-  const commitState = useCallback((
-    nextCells: Cell[],
-    nextEdges: boolean[],
-    options: {
-      actionKey?: string
-      historySnapshot?: BoardSnapshot
-    } = {},
-  ) => {
-    const historySnapshot = options.historySnapshot ?? {
-      cells: cellsRef.current,
-      edges: edgesRef.current,
-    }
-    setHistory((currentHistory) => ({
-      past:
-        options.actionKey &&
-        currentHistory.activeActionKey === options.actionKey &&
-        currentHistory.past.length > 0
-          ? currentHistory.past
-          : [...currentHistory.past, historySnapshot],
-      future: [],
-      activeActionKey: options.actionKey ?? null,
-    }))
-    syncState(nextCells, nextEdges)
-  }, [syncState])
+  const commitState = useCallback(
+    (
+      nextCells: Cell[],
+      nextEdges: boolean[],
+      options: {
+        actionKey?: string
+        historySnapshot?: BoardSnapshot
+      } = {},
+    ) => {
+      const historySnapshot = options.historySnapshot ?? {
+        cells: cellsRef.current,
+        edges: edgesRef.current,
+      }
+      setHistory((currentHistory) => ({
+        past:
+          options.actionKey &&
+          currentHistory.activeActionKey === options.actionKey &&
+          currentHistory.past.length > 0
+            ? currentHistory.past
+            : [...currentHistory.past, historySnapshot],
+        future: [],
+        activeActionKey: options.actionKey ?? null,
+      }))
+      syncState(nextCells, nextEdges)
+    },
+    [syncState],
+  )
 
-  const restoreSnapshot = useCallback((snapshot: BoardSnapshot) => {
-    resetInteraction()
-    syncState(snapshot.cells, snapshot.edges)
-  }, [resetInteraction, syncState])
+  const restoreSnapshot = useCallback(
+    (snapshot: BoardSnapshot) => {
+      resetInteraction()
+      syncState(snapshot.cells, snapshot.edges)
+    },
+    [resetInteraction, syncState],
+  )
 
-  const resetPuzzle = (targetPuzzle = puzzle) => {
-    const nextCells = createPuzzleCells(targetPuzzle)
-    const nextEdges = createEdges(targetPuzzle.rows, targetPuzzle.cols)
-    resetInteraction()
-    setHistory({ past: [], future: [], activeActionKey: null })
-    syncState(nextCells, nextEdges)
-  }
+  const resetPuzzle = useCallback(
+    (targetPuzzle: PlayPuzzle) => {
+      const nextCells = createPuzzleCells(targetPuzzle)
+      const nextEdges = createEdges(targetPuzzle.rows, targetPuzzle.cols)
+      resetInteraction()
+      setHistory({ past: [], future: [], activeActionKey: null })
+      syncState(nextCells, nextEdges)
+    },
+    [resetInteraction, syncState],
+  )
 
   const loadPuzzle = (nextPuzzleId: string) => {
     const nextPuzzle =
@@ -186,6 +226,7 @@ function App() {
       starterPuzzles[0]
     setPuzzle(nextPuzzle)
     resetPuzzle(nextPuzzle)
+    setEncodedPuzzle(encodePlayPuzzle(nextPuzzle))
   }
 
   const generateNextPuzzle = () => {
@@ -208,7 +249,26 @@ function App() {
     setPuzzles((currentPuzzles) => [...currentPuzzles, nextPuzzle])
     setPuzzle(nextPuzzle)
     resetPuzzle(nextPuzzle)
+    setEncodedPuzzle(encodePlayPuzzle(nextPuzzle))
   }
+
+  /* eslint-disable react-hooks/set-state-in-effect -- URL history changes are
+  external navigation events that must replace the active puzzle session. */
+  useEffect(() => {
+    if (encodePlayPuzzle(puzzle) === encodePlayPuzzle(urlPuzzle)) return
+
+    setPuzzles((currentPuzzles) =>
+      currentPuzzles.some(
+        (candidate) =>
+          encodePlayPuzzle(candidate) === encodePlayPuzzle(urlPuzzle),
+      )
+        ? currentPuzzles
+        : [...currentPuzzles, urlPuzzle],
+    )
+    setPuzzle(urlPuzzle)
+    resetPuzzle(urlPuzzle)
+  }, [puzzle, resetPuzzle, urlPuzzle])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleUndo = useCallback(() => {
     const previousSnapshot = history.past.at(-1)
@@ -245,6 +305,15 @@ function App() {
     })
     restoreSnapshot(nextSnapshot)
   }, [history, restoreSnapshot])
+
+  useHotkeys(
+    [
+      { keys: 'mod+z', callback: handleUndo },
+      { keys: 'mod+shift+z, mod+y', callback: handleRedo },
+    ],
+    { preventDefault: true },
+    [handleRedo, handleUndo],
+  )
 
   useEffect(() => {
     cellsRef.current = cells
@@ -320,41 +389,12 @@ function App() {
     }
   }, [isSettingsOpen])
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const isUndo =
-        (event.metaKey || event.ctrlKey) &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === 'z'
-      const isRedo =
-        (event.metaKey || event.ctrlKey) &&
-        (event.key.toLowerCase() === 'y' ||
-          (event.shiftKey && event.key.toLowerCase() === 'z'))
-
-      if (isUndo) {
-        event.preventDefault()
-        handleUndo()
-      }
-
-      if (isRedo) {
-        event.preventDefault()
-        handleRedo()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [handleRedo, handleUndo])
-
   const completionIssues = useMemo(
     () =>
       validatePuzzle(cells, edges, puzzle.rows, puzzle.cols, {
         requireComplete: true,
       }),
-    [cells, edges, puzzle.rows, puzzle.cols]
+    [cells, edges, puzzle.rows, puzzle.cols],
   )
 
   const isSolved = completionIssues.length === 0
@@ -369,7 +409,7 @@ function App() {
             row: Math.floor(index / puzzle.cols),
             col: index % puzzle.cols,
           })
-        : null
+        : null,
     )
   }, [cells, puzzle.cols, puzzle.rows, ruleFeedbackEnabled])
   const incorrectWallIndexes = useMemo(
@@ -377,7 +417,7 @@ function App() {
       ruleFeedbackEnabled
         ? getAdjacentWallIndexes(cells, puzzle.rows, puzzle.cols)
         : new Set<number>(),
-    [cells, puzzle.cols, puzzle.rows, ruleFeedbackEnabled]
+    [cells, puzzle.cols, puzzle.rows, ruleFeedbackEnabled],
   )
   const canUndo = history.past.length > 0
   const canRedo = history.future.length > 0
@@ -385,25 +425,25 @@ function App() {
   const clearIncidentEdges = (
     row: number,
     col: number,
-    nextEdges: boolean[]
+    nextEdges: boolean[],
   ) => {
     incidentEdgeIndexes(row, col, puzzle.rows, puzzle.cols).forEach(
       (edgeIndex) => {
         nextEdges[edgeIndex] = false
-      }
+      },
     )
   }
 
   const degreeForCell = (row: number, col: number, nextEdges: boolean[]) =>
     incidentEdgeIndexes(row, col, puzzle.rows, puzzle.cols).reduce(
       (count, edgeIndex) => count + (nextEdges[edgeIndex] ? 1 : 0),
-      0
+      0,
     )
 
   const clearIfIsolatedPath = (
     point: Point,
     nextCells: Cell[],
-    nextEdges: boolean[]
+    nextEdges: boolean[],
   ) => {
     const index = cellIndex(point.row, point.col, puzzle.cols)
     if (nextCells[index].kind !== 'path') return
@@ -416,7 +456,7 @@ function App() {
     from: Point | null,
     to: Point,
     nextCells: Cell[],
-    nextEdges: boolean[]
+    nextEdges: boolean[],
   ) => {
     if (!from || !areAdjacent(from, to)) return false
     const fromCell = nextCells[cellIndex(from.row, from.col, puzzle.cols)]
@@ -441,7 +481,7 @@ function App() {
     from: Point | null,
     to: Point,
     nextCells: Cell[],
-    nextEdges: boolean[]
+    nextEdges: boolean[],
   ) => {
     if (!from || !areAdjacent(from, to)) return false
     const edgeIndex = edgeIndexBetween(from, to, puzzle.rows, puzzle.cols)
@@ -512,7 +552,7 @@ function App() {
     row: number,
     col: number,
     button: number,
-    pointerId: number
+    pointerId: number,
   ) => {
     if (button !== 0 || activePointerIdRef.current !== null) return
     const cell = cellsRef.current[cellIndex(row, col, puzzle.cols)]
@@ -528,12 +568,9 @@ function App() {
   const handleCellPointerMove = (
     row: number,
     col: number,
-    pointerId: number
+    pointerId: number,
   ) => {
-    if (
-      !draggingRef.current ||
-      activePointerIdRef.current !== pointerId
-    ) {
+    if (!draggingRef.current || activePointerIdRef.current !== pointerId) {
       return
     }
     const next = { row, col }
@@ -588,7 +625,7 @@ function App() {
           <button
             type="button"
             className="secondary"
-            onClick={() => resetPuzzle()}
+            onClick={() => resetPuzzle(puzzle)}
           >
             Reset
           </button>

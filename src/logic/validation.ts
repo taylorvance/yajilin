@@ -10,7 +10,7 @@ export type ClueStatus = 'completed' | 'incorrect'
 export const getAdjacentWallIndexes = (
   cells: Cell[],
   rows: number,
-  cols: number
+  cols: number,
 ) => {
   const adjacentWallIndexes = new Set<number>()
 
@@ -40,7 +40,7 @@ export const getClueStatus = (
   cells: Cell[],
   rows: number,
   cols: number,
-  start: Point
+  start: Point,
 ): ClueStatus | null => {
   const clue = cells[cellIndex(start.row, start.col, cols)]
   if (clue.kind !== 'clue') return null
@@ -73,7 +73,7 @@ const countWallsInDirection = (
   rows: number,
   cols: number,
   start: Point,
-  dir: Direction
+  dir: Direction,
 ) => {
   let count = 0
   let row = start.row
@@ -95,7 +95,7 @@ export const validatePuzzle = (
   edges: boolean[],
   rows: number,
   cols: number,
-  options: ValidationOptions = {}
+  options: ValidationOptions = {},
 ) => {
   const issues: string[] = []
   const adjacentWallIndexes = getAdjacentWallIndexes(cells, rows, cols)
@@ -113,11 +113,11 @@ export const validatePuzzle = (
           rows,
           cols,
           { row, col },
-          cell.dir
+          cell.dir,
         )
         if (count !== cell.count) {
           issues.push(
-            `Clue mismatch at r${row + 1}c${col + 1}: expected ${cell.count}, saw ${count}.`
+            `Clue mismatch at r${row + 1}c${col + 1}: expected ${cell.count}, saw ${count}.`,
           )
         }
       }
@@ -125,7 +125,9 @@ export const validatePuzzle = (
   }
 
   if (adjacentWallIndexes.size > 0) {
-    issues.push('Adjacent walls detected; Yajilin walls cannot touch orthogonally.')
+    issues.push(
+      'Adjacent walls detected; Yajilin walls cannot touch orthogonally.',
+    )
   }
 
   const degrees = new Map<number, number>()
@@ -140,7 +142,7 @@ export const validatePuzzle = (
     const bCell = cells[bIndex]
     if (aCell.kind !== 'path' || bCell.kind !== 'path') {
       issues.push(
-        `Edge at ${index} touches non-path cells (r${a.row + 1}c${a.col + 1}, r${b.row + 1}c${b.col + 1}).`
+        `Edge at ${index} touches non-path cells (r${a.row + 1}c${a.col + 1}, r${b.row + 1}c${b.col + 1}).`,
       )
     }
     degrees.set(aIndex, (degrees.get(aIndex) ?? 0) + 1)
@@ -155,7 +157,7 @@ export const validatePuzzle = (
     const degree = degrees.get(index) ?? 0
     if (degree !== 2) {
       issues.push(
-        `Path cell r${Math.floor(index / cols) + 1}c${(index % cols) + 1} has degree ${degree}.`
+        `Path cell r${Math.floor(index / cols) + 1}c${(index % cols) + 1} has degree ${degree}.`,
       )
     }
   })
@@ -189,7 +191,7 @@ export const validatePuzzle = (
     }
 
     const disconnected = pathIndexes.filter(
-      (index) => (degrees.get(index) ?? 0) > 0 && !visited.has(index)
+      (index) => (degrees.get(index) ?? 0) > 0 && !visited.has(index),
     )
     if (disconnected.length > 0) {
       issues.push('Loop is not a single connected cycle.')

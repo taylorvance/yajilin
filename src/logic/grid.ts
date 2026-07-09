@@ -4,27 +4,28 @@ export const createCells = (rows: number, cols: number): Cell[] =>
   Array.from({ length: rows * cols }, (): Cell => ({ kind: 'empty' }))
 
 export const createEdges = (rows: number, cols: number) =>
-  Array.from(
-    { length: rows * (cols - 1) + (rows - 1) * cols },
-    () => false
-  )
+  Array.from({ length: rows * (cols - 1) + (rows - 1) * cols }, () => false)
 
 export const cellIndex = (row: number, col: number, cols: number) =>
   row * cols + col
 
-export const inBounds = (row: number, col: number, rows: number, cols: number) =>
-  row >= 0 && row < rows && col >= 0 && col < cols
+export const inBounds = (
+  row: number,
+  col: number,
+  rows: number,
+  cols: number,
+) => row >= 0 && row < rows && col >= 0 && col < cols
 
 export const buildGridTemplate = (count: number) =>
   Array.from({ length: count * 2 - 1 }, (_, index) =>
-    index % 2 === 0 ? 'var(--cell-size)' : 'var(--edge-size)'
+    index % 2 === 0 ? 'var(--cell-size)' : 'var(--edge-size)',
   ).join(' ')
 
 export const edgeIndexBetween = (
   a: Point,
   b: Point,
   rows: number,
-  cols: number
+  cols: number,
 ) => {
   if (a.row === b.row && Math.abs(a.col - b.col) === 1) {
     const minCol = Math.min(a.col, b.col)
@@ -40,7 +41,7 @@ export const edgeIndexBetween = (
 export const edgeEndpoints = (
   index: number,
   rows: number,
-  cols: number
+  cols: number,
 ): [Point, Point] => {
   const horizontalCount = rows * (cols - 1)
   if (index < horizontalCount) {
@@ -64,7 +65,7 @@ export const incidentEdgeIndexes = (
   row: number,
   col: number,
   rows: number,
-  cols: number
+  cols: number,
 ) => {
   const indexes: number[] = []
   const horizontalCount = rows * (cols - 1)

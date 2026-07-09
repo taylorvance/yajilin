@@ -40,11 +40,7 @@ const PATH = 1
 const WALL = 2
 const CLUE = 3
 
-type SearchCell =
-  | typeof UNKNOWN
-  | typeof PATH
-  | typeof WALL
-  | typeof CLUE
+type SearchCell = typeof UNKNOWN | typeof PATH | typeof WALL | typeof CLUE
 
 const emptyResult = (): SolutionCountResult => ({
   count: 0,
@@ -77,14 +73,14 @@ const neighborIndexes = (index: number, rows: number, cols: number) => {
 
 const buildNeighborTable = (rows: number, cols: number) =>
   Array.from({ length: rows * cols }, (_, index) =>
-    neighborIndexes(index, rows, cols)
+    neighborIndexes(index, rows, cols),
   )
 
 const rayIndexes = (
   clue: PuzzleClue,
   rows: number,
   cols: number,
-  clueIndexes: Set<number>
+  clueIndexes: Set<number>,
 ) => {
   const indexes: number[] = []
   let row = clue.row
@@ -123,7 +119,7 @@ const buildSearchContext = (puzzle: SolverPuzzle) => {
   if (
     constraints.some(
       (constraint) =>
-        constraint.count < 0 || constraint.count > constraint.indexes.length
+        constraint.count < 0 || constraint.count > constraint.indexes.length,
     )
   ) {
     return null
@@ -131,11 +127,11 @@ const buildSearchContext = (puzzle: SolverPuzzle) => {
 
   const initialState: SearchCell[] = Array.from(
     { length: puzzle.rows * puzzle.cols },
-    (_, index) => (clueIndexes.has(index) ? CLUE : UNKNOWN)
+    (_, index) => (clueIndexes.has(index) ? CLUE : UNKNOWN),
   )
   const clueMembershipCounts = Array.from(
     { length: puzzle.rows * puzzle.cols },
-    () => 0
+    () => 0,
   )
 
   constraints.forEach((constraint) => {
@@ -156,7 +152,7 @@ const setState = (
   state: SearchCell[],
   index: number,
   value: typeof PATH | typeof WALL,
-  neighbors: number[][]
+  neighbors: number[][],
 ) => {
   const current = state[index]
   if (current === value) return true
@@ -176,7 +172,7 @@ const setState = (
 const propagate = (
   state: SearchCell[],
   constraints: ClueConstraint[],
-  neighbors: number[][]
+  neighbors: number[][],
 ) => {
   let changed = true
 
@@ -226,8 +222,7 @@ const propagate = (
       if (state[index] !== PATH) continue
 
       const possibleNeighbors = neighbors[index].filter(
-        (neighbor) =>
-          state[neighbor] !== WALL && state[neighbor] !== CLUE
+        (neighbor) => state[neighbor] !== WALL && state[neighbor] !== CLUE,
       )
       if (possibleNeighbors.length < 2) return null
 
@@ -247,7 +242,7 @@ const propagate = (
 const chooseUnknownIndex = (
   state: SearchCell[],
   clueMembershipCounts: number[],
-  neighbors: number[][]
+  neighbors: number[][],
 ) => {
   let bestIndex = -1
   let bestScore = -1
@@ -256,7 +251,7 @@ const chooseUnknownIndex = (
     if (state[index] !== UNKNOWN) continue
 
     const pathNeighborCount = neighbors[index].filter(
-      (neighbor) => state[neighbor] === PATH
+      (neighbor) => state[neighbor] === PATH,
     ).length
     const score = clueMembershipCounts[index] * 4 + pathNeighborCount
 
@@ -297,7 +292,7 @@ const edgeSignatureForLoop = (loop: number[], rows: number, cols: number) => {
       pointFromIndex(index, cols),
       pointFromIndex(next, cols),
       rows,
-      cols
+      cols,
     )
   })
   return edgeIndexes.sort((a, b) => a - b).join(',')
@@ -306,7 +301,7 @@ const edgeSignatureForLoop = (loop: number[], rows: number, cols: number) => {
 const walkDegreeTwoLoop = (
   start: number,
   adjacency: Map<number, number[]>,
-  expectedLength: number
+  expectedLength: number,
 ) => {
   const loop = [start]
   let previous = -1
@@ -314,7 +309,7 @@ const walkDegreeTwoLoop = (
 
   while (true) {
     const next = (adjacency.get(current) ?? []).find(
-      (candidate) => candidate !== previous
+      (candidate) => candidate !== previous,
     )
     if (next === undefined) return null
     if (next === start) {
@@ -333,7 +328,7 @@ const enumerateLoops = (
   rows: number,
   cols: number,
   neighbors: number[][],
-  limit: number
+  limit: number,
 ) => {
   if (pathIndexes.length < 4 || pathIndexes.length % 2 !== 0) return []
 
@@ -342,7 +337,7 @@ const enumerateLoops = (
 
   for (const index of pathIndexes) {
     const pathNeighbors = neighbors[index].filter((neighbor) =>
-      pathSet.has(neighbor)
+      pathSet.has(neighbor),
     )
     if (pathNeighbors.length < 2) return []
     adjacency.set(index, pathNeighbors)
@@ -354,9 +349,7 @@ const enumerateLoops = (
   const signatures = new Set<string>()
   const loops: number[][] = []
 
-  if (
-    pathIndexes.every((index) => (adjacency.get(index) ?? []).length === 2)
-  ) {
+  if (pathIndexes.every((index) => (adjacency.get(index) ?? []).length === 2)) {
     const loop = walkDegreeTwoLoop(start, adjacency, pathIndexes.length)
     if (loop) return [loop]
     return []
@@ -384,8 +377,8 @@ const enumerateLoops = (
       .filter((neighbor) => !visited.has(neighbor))
       .sort(
         (a, b) =>
-          (adjacency.get(a) ?? []).length -
-            (adjacency.get(b) ?? []).length || a - b
+          (adjacency.get(a) ?? []).length - (adjacency.get(b) ?? []).length ||
+          a - b,
       )
 
     for (const next of candidates) {
@@ -416,7 +409,7 @@ const createEdgesFromLoop = (loop: Point[], rows: number, cols: number) => {
 
 export const countPuzzleSolutions = (
   puzzle: SolverPuzzle,
-  options: SolutionCountOptions = {}
+  options: SolutionCountOptions = {},
 ): SolutionCountResult => {
   const context = buildSearchContext(puzzle)
   if (!context) return emptyResult()
@@ -443,7 +436,7 @@ export const countPuzzleSolutions = (
       puzzle.rows,
       puzzle.cols,
       context.neighbors,
-      remainingLimit
+      remainingLimit,
     )
 
     result.loopCandidates += loops.length
@@ -452,7 +445,7 @@ export const countPuzzleSolutions = (
     if (collectSolutions) {
       loops.forEach((loopIndexes) => {
         const loop = loopIndexes.map((index) =>
-          pointFromIndex(index, puzzle.cols)
+          pointFromIndex(index, puzzle.cols),
         )
         result.solutions.push({
           walls,
@@ -472,22 +465,19 @@ export const countPuzzleSolutions = (
       return
     }
 
-    result.maxDecisionDepth = Math.max(
-      result.maxDecisionDepth,
-      decisionDepth
-    )
+    result.maxDecisionDepth = Math.max(result.maxDecisionDepth, decisionDepth)
 
     const nextState = propagate(
       state.slice(),
       context.constraints,
-      context.neighbors
+      context.neighbors,
     )
     if (!nextState) return
 
     const nextIndex = chooseUnknownIndex(
       nextState,
       context.clueMembershipCounts,
-      context.neighbors
+      context.neighbors,
     )
 
     if (nextIndex < 0) {
