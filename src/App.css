@@ -244,6 +244,35 @@
   place-items: center;
 }
 
+.generation-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.generation-status-error {
+  color: var(--board-invalid);
+}
+
+.generation-status-hidden {
+  visibility: hidden;
+}
+
+.status-action {
+  min-height: 26px;
+  padding: 4px 10px;
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 0.78rem;
+}
+
 .toolbar-icon {
   width: 16px;
   height: 16px;

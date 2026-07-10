@@ -11,6 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
+    "puzzles:generate": "node scripts/generate-puzzle-pool.mjs",
     "preview": "vite preview",
     "test": "vitest --run",
     "test:watch": "vitest watch",

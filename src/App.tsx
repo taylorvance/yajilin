@@ -26,7 +26,11 @@ import {
   edgeIndexBetween,
   incidentEdgeIndexes,
 } from './logic/grid'
-import { generatePlayPuzzle } from './logic/generator'
+import {
+  type GeneratorWorkerRequest,
+  type GeneratorWorkerResponse,
+  type GeneratorWorkerSuccess,
+} from './logic/generatorWorkerProtocol'
 import { decodePlayPuzzle, encodePlayPuzzle } from './logic/puzzleUrl'
 import {
   createPuzzleCells,
@@ -68,6 +72,12 @@ const cycleCell = (cell: Cell): Cell => {
 }
 
 type DragMode = 'draw' | 'erase'
+type GenerationStatus = 'idle' | 'generating' | 'slow' | 'error'
+type ActiveGenerationRequest = {
+  id: number
+  intent: 'background' | 'user'
+  timeoutId: number
+}
 
 const appStorage = createProjectStorage('yajilin', { version: 1 })
 
@@ -78,6 +88,14 @@ const DEFAULT_ASSIST_SETTINGS: AssistSettings = {
 const THEME_CYCLE: ThemePreference[] = ['system', 'light', 'dark']
 const GENERATED_PUZZLE_ROWS = 7
 const GENERATED_PUZZLE_COLS = 7
+const INTERACTIVE_GENERATOR_OPTIONS = {
+  maxAttempts: 90,
+  maxSolverNodes: 25_000,
+  curationCandidates: 3,
+  clueVariantsPerLayout: 2,
+}
+const BACKGROUND_GENERATOR_QUEUE_SIZE = 1
+const SLOW_GENERATION_MS = 8_000
 
 const puzzleUrlCodec: ValueCodec<string> = {
   parse: (encoded) => {
@@ -147,6 +165,12 @@ function App() {
 
   const cellsRef = useRef(cells)
   const edgesRef = useRef(edges)
+  const puzzlesRef = useRef(puzzles)
+  const generatorWorkerRef = useRef<Worker | null>(null)
+  const generatorRequestIdRef = useRef(0)
+  const activeGenerationRef = useRef<ActiveGenerationRequest | null>(null)
+  const generatedPuzzleQueueRef = useRef<GeneratorWorkerSuccess[]>([])
+  const isBackgroundGenerationSuspendedRef = useRef(false)
   const draggingRef = useRef(false)
   const activePointerIdRef = useRef<number | null>(null)
   const dragModeRef = useRef<DragMode | null>(null)
@@ -155,6 +179,33 @@ function App() {
   const suppressClickRef = useRef(false)
   const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const settingsPanelRef = useRef<HTMLElement>(null)
+  const [isGeneratingPuzzle, setIsGeneratingPuzzle] = useState(false)
+  const [generationStatus, setGenerationStatus] =
+    useState<GenerationStatus>('idle')
+  const [generationError, setGenerationError] = useState<string | null>(null)
+  const [queuedGeneratedPuzzleCount, setQueuedGeneratedPuzzleCount] =
+    useState(0)
+
+  useEffect(() => {
+    puzzlesRef.current = puzzles
+  }, [puzzles])
+
+  useEffect(
+    () => () => {
+      const activeGeneration = activeGenerationRef.current
+      if (activeGeneration) window.clearTimeout(activeGeneration.timeoutId)
+      generatorWorkerRef.current?.terminate()
+    },
+    [],
+  )
+
+  const getGeneratorWorker = useCallback(() => {
+    generatorWorkerRef.current ??= new Worker(
+      new URL('./logic/generator.worker.ts', import.meta.url),
+      { type: 'module' },
+    )
+    return generatorWorkerRef.current
+  }, [])
 
   const syncState = useCallback((nextCells: Cell[], nextEdges: boolean[]) => {
     cellsRef.current = nextCells
@@ -229,31 +280,236 @@ function App() {
     setEncodedPuzzle(encodePlayPuzzle(nextPuzzle))
   }
 
+  const consumeGeneratedPuzzle = useCallback(
+    (generatedPuzzle: GeneratorWorkerSuccess) => {
+      const currentPuzzles = puzzlesRef.current
+      const existingPuzzle = currentPuzzles.find(
+        (candidate) => encodePlayPuzzle(candidate) === generatedPuzzle.encoded,
+      )
+      const generatedCount =
+        currentPuzzles.filter((candidate) =>
+          candidate.id.startsWith('generated-'),
+        ).length + 1
+      const nextPuzzle =
+        existingPuzzle ??
+        ({
+          ...decodePlayPuzzle(generatedPuzzle.encoded),
+          id: `generated-${String(generatedPuzzle.metrics.seed)}-${generatedCount}`,
+          title: `Generated ${generatedCount}`,
+          difficulty: generatedPuzzle.difficulty,
+        } satisfies PlayPuzzle)
+
+      setPuzzles((current) =>
+        current.some(
+          (candidate) =>
+            encodePlayPuzzle(candidate) === generatedPuzzle.encoded,
+        )
+          ? current
+          : [...current, nextPuzzle],
+      )
+      setPuzzle(nextPuzzle)
+      resetPuzzle(nextPuzzle)
+      setEncodedPuzzle(generatedPuzzle.encoded)
+    },
+    [resetPuzzle, setEncodedPuzzle],
+  )
+
+  const clearActiveGeneration = useCallback(() => {
+    const activeGeneration = activeGenerationRef.current
+    if (activeGeneration) window.clearTimeout(activeGeneration.timeoutId)
+    activeGenerationRef.current = null
+  }, [])
+
+  const failGeneration = useCallback(
+    (message: string, intent: ActiveGenerationRequest['intent']) => {
+      clearActiveGeneration()
+      if (intent === 'background') return
+
+      setIsGeneratingPuzzle(false)
+      setGenerationStatus('error')
+      setGenerationError(message)
+    },
+    [clearActiveGeneration],
+  )
+
+  const startGenerationRequest = useCallback(
+    (intent: ActiveGenerationRequest['intent']) => {
+      if (activeGenerationRef.current) return false
+
+      isBackgroundGenerationSuspendedRef.current = false
+      const requestId = generatorRequestIdRef.current + 1
+      generatorRequestIdRef.current = requestId
+      if (intent === 'user') {
+        setIsGeneratingPuzzle(true)
+        setGenerationStatus('generating')
+        setGenerationError(null)
+      }
+
+      const timeoutId = window.setTimeout(() => {
+        const activeGeneration = activeGenerationRef.current
+        if (activeGeneration?.id !== requestId) return
+        if (activeGeneration.intent !== 'user') return
+        setGenerationStatus('slow')
+      }, SLOW_GENERATION_MS)
+
+      activeGenerationRef.current = {
+        id: requestId,
+        intent,
+        timeoutId,
+      }
+
+      const worker = getGeneratorWorker()
+      let cleanup = () => undefined
+
+      const completeRequest = () => {
+        cleanup()
+        clearActiveGeneration()
+      }
+
+      const handleMessage = (
+        event: MessageEvent<GeneratorWorkerResponse>,
+      ): void => {
+        const response = event.data
+        if (response.id !== requestId) return
+
+        const activeGeneration = activeGenerationRef.current
+        const responseIntent = activeGeneration?.intent ?? intent
+
+        if (response.type === 'failed') {
+          completeRequest()
+          failGeneration(response.message, responseIntent)
+          return
+        }
+
+        completeRequest()
+        if (responseIntent === 'background') {
+          generatedPuzzleQueueRef.current = [
+            ...generatedPuzzleQueueRef.current,
+            response,
+          ].slice(-BACKGROUND_GENERATOR_QUEUE_SIZE)
+          setQueuedGeneratedPuzzleCount(generatedPuzzleQueueRef.current.length)
+          return
+        }
+
+        setIsGeneratingPuzzle(false)
+        setGenerationStatus('idle')
+        setGenerationError(null)
+        consumeGeneratedPuzzle(response)
+      }
+
+      const handleError = (event: ErrorEvent) => {
+        const activeGeneration = activeGenerationRef.current
+        const responseIntent = activeGeneration?.intent ?? intent
+        generatorWorkerRef.current?.terminate()
+        generatorWorkerRef.current = null
+        completeRequest()
+        failGeneration(
+          event.message || 'Puzzle generation failed.',
+          responseIntent,
+        )
+      }
+
+      const handleMessageError = () => {
+        const activeGeneration = activeGenerationRef.current
+        const responseIntent = activeGeneration?.intent ?? intent
+        completeRequest()
+        failGeneration(
+          'Puzzle generation returned an unreadable response.',
+          responseIntent,
+        )
+      }
+
+      cleanup = () => {
+        worker.removeEventListener('message', handleMessage)
+        worker.removeEventListener('error', handleError)
+        worker.removeEventListener('messageerror', handleMessageError)
+      }
+
+      worker.addEventListener('message', handleMessage)
+      worker.addEventListener('error', handleError)
+      worker.addEventListener('messageerror', handleMessageError)
+
+      const request: GeneratorWorkerRequest = {
+        id: requestId,
+        type: 'generate',
+        options: {
+          rows: GENERATED_PUZZLE_ROWS,
+          cols: GENERATED_PUZZLE_COLS,
+          seed: `ui-${Date.now()}-${requestId}`,
+          ...INTERACTIVE_GENERATOR_OPTIONS,
+        },
+      }
+      worker.postMessage(request)
+      return true
+    },
+    [
+      clearActiveGeneration,
+      consumeGeneratedPuzzle,
+      failGeneration,
+      getGeneratorWorker,
+    ],
+  )
+
+  const requestBackgroundPuzzle = useCallback(() => {
+    if (isBackgroundGenerationSuspendedRef.current) return
+    if (
+      generatedPuzzleQueueRef.current.length >= BACKGROUND_GENERATOR_QUEUE_SIZE
+    ) {
+      return
+    }
+    startGenerationRequest('background')
+  }, [startGenerationRequest])
+
+  const cancelGeneration = useCallback(() => {
+    if (!activeGenerationRef.current) return
+    isBackgroundGenerationSuspendedRef.current = true
+    generatorWorkerRef.current?.terminate()
+    generatorWorkerRef.current = null
+    clearActiveGeneration()
+    setIsGeneratingPuzzle(false)
+    setGenerationStatus('idle')
+    setGenerationError(null)
+  }, [clearActiveGeneration])
+
   const generateNextPuzzle = () => {
-    const generatedCount =
-      puzzles.filter((candidate) => candidate.id.startsWith('generated-'))
-        .length + 1
-    const nextPuzzle = {
-      ...generatePlayPuzzle({
-        rows: GENERATED_PUZZLE_ROWS,
-        cols: GENERATED_PUZZLE_COLS,
-        maxAttempts: 50,
-        maxSolverNodes: 10_000,
-        curationCandidates: 1,
-        clueVariantsPerLayout: 1,
-        seed: `ui-${Date.now()}`,
-      }),
-      title: `Generated ${generatedCount}`,
+    isBackgroundGenerationSuspendedRef.current = false
+
+    const queuedPuzzle = generatedPuzzleQueueRef.current.shift()
+    if (queuedPuzzle) {
+      setQueuedGeneratedPuzzleCount(generatedPuzzleQueueRef.current.length)
+      setIsGeneratingPuzzle(false)
+      setGenerationStatus('idle')
+      setGenerationError(null)
+      consumeGeneratedPuzzle(queuedPuzzle)
+      requestBackgroundPuzzle()
+      return
     }
 
-    setPuzzles((currentPuzzles) => [...currentPuzzles, nextPuzzle])
-    setPuzzle(nextPuzzle)
-    resetPuzzle(nextPuzzle)
-    setEncodedPuzzle(encodePlayPuzzle(nextPuzzle))
+    const activeGeneration = activeGenerationRef.current
+    if (activeGeneration) {
+      if (activeGeneration.intent === 'background') {
+        activeGeneration.intent = 'user'
+        window.clearTimeout(activeGeneration.timeoutId)
+        activeGeneration.timeoutId = window.setTimeout(() => {
+          const currentGeneration = activeGenerationRef.current
+          if (currentGeneration?.id !== activeGeneration.id) return
+          if (currentGeneration.intent !== 'user') return
+          setGenerationStatus('slow')
+        }, SLOW_GENERATION_MS)
+        setIsGeneratingPuzzle(true)
+        setGenerationStatus('generating')
+        setGenerationError(null)
+      }
+      return
+    }
+
+    startGenerationRequest('user')
   }
 
-  /* eslint-disable react-hooks/set-state-in-effect -- URL history changes are
-  external navigation events that must replace the active puzzle session. */
+  useEffect(() => {
+    requestBackgroundPuzzle()
+  }, [queuedGeneratedPuzzleCount, requestBackgroundPuzzle])
+
   useEffect(() => {
     if (encodePlayPuzzle(puzzle) === encodePlayPuzzle(urlPuzzle)) return
 
@@ -268,7 +524,6 @@ function App() {
     setPuzzle(urlPuzzle)
     resetPuzzle(urlPuzzle)
   }, [puzzle, resetPuzzle, urlPuzzle])
-  /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleUndo = useCallback(() => {
     const previousSnapshot = history.past.at(-1)
@@ -579,6 +834,25 @@ function App() {
     dragPathTo(next)
   }
 
+  const generationStatusMessage =
+    generationStatus === 'generating'
+      ? 'Generating puzzle...'
+      : generationStatus === 'slow'
+        ? 'Still generating. You can cancel and retry with a new seed.'
+        : generationStatus === 'error'
+          ? (generationError ?? 'Puzzle generation failed.')
+          : queuedGeneratedPuzzleCount > 0
+            ? 'Next puzzle ready.'
+            : ''
+  const showGenerationStatus = generationStatusMessage.length > 0
+  const generationStatusClassName = [
+    'generation-status',
+    !showGenerationStatus ? 'generation-status-hidden' : '',
+    generationStatus === 'error' ? 'generation-status-error' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -597,9 +871,19 @@ function App() {
           </select>
           <button
             type="button"
-            aria-label="Generate puzzle"
-            title="Generate puzzle"
+            aria-label={
+              isGeneratingPuzzle ? 'Generating puzzle' : 'Generate puzzle'
+            }
+            title={
+              generationError ??
+              (queuedGeneratedPuzzleCount > 0
+                ? 'Use prepared puzzle'
+                : isGeneratingPuzzle
+                  ? 'Generating puzzle...'
+                  : 'Generate puzzle')
+            }
             className="secondary"
+            disabled={isGeneratingPuzzle && queuedGeneratedPuzzleCount === 0}
             onClick={generateNextPuzzle}
           >
             <FaRandom className="toolbar-icon" />
@@ -654,6 +938,42 @@ function App() {
               <circle cx="11" cy="17" r="2.2" />
             </svg>
           </button>
+        </div>
+        <div
+          className={generationStatusClassName}
+          role={
+            showGenerationStatus
+              ? generationStatus === 'error'
+                ? 'alert'
+                : 'status'
+              : undefined
+          }
+          aria-hidden={!showGenerationStatus}
+          aria-live="polite"
+        >
+          {showGenerationStatus && (
+            <>
+              <span>{generationStatusMessage}</span>
+              {generationStatus === 'slow' && (
+                <button
+                  type="button"
+                  className="status-action"
+                  onClick={cancelGeneration}
+                >
+                  Cancel
+                </button>
+              )}
+              {generationStatus === 'error' && (
+                <button
+                  type="button"
+                  className="status-action"
+                  onClick={generateNextPuzzle}
+                >
+                  Retry
+                </button>
+              )}
+            </>
+          )}
         </div>
         {isSettingsOpen && (
           <section

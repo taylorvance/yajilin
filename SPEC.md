@@ -100,6 +100,8 @@ The internal puzzle model separates givens, player state, and solution data.
 - Player state is separate: cell marks and loop segments.
 - Generated puzzles may carry a hidden solution for tests, validation, and
   debugging.
+- Worker and batch generation results shared with the app contain encoded givens
+  and metadata only, not hidden solutions.
 - A player solve is accepted by rule validation, not by comparing to a single
   stored solution.
 - Puzzle givens have a compact, versioned URL representation containing the
@@ -128,6 +130,10 @@ Preferred approach:
 3. Remove or vary clues while a complete solver confirms uniqueness.
 4. Score difficulty with a logic solver where possible.
 5. Keep only puzzles that pass validation and uniqueness checks.
+
+Interactive generation should run off the main UI thread. Generation may also
+run offline to allow larger candidate volumes, stricter solver limits, and
+human-reviewable curation before puzzles enter a future runtime pool.
 
 Do not add bespoke aesthetic filters without evidence from playtesting. Generator
 quality should start from structural guarantees, difficulty calibration, and
